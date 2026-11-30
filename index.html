@@ -54,7 +54,7 @@ const BY=Object.fromEntries(V.map(v=>[v.id,v]));
 const SLOTS=64,HALF=32,NB=12,PENT=[0,2,4,7,9];
 const ROOTS=[36,33,29,31],PROG=[[48,52,55],[45,48,52],[41,45,48],[43,47,50]];
 const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const MODES=['ECHO','ANSWER','MIRROR','FILL'];
+const MODES=['ECHO','ANSWER','FILL'];
 const OTHER={keys:['guitar','horn'],guitar:['horn','keys'],horn:['guitar','keys']};
 const $=id=>document.getElementById(id);
 const stage=$('stage'),cv=$('cv'),c=cv.getContext('2d');
@@ -128,70 +128,86 @@ function noise(t,{hp=0,bp=0,dur=.1,vol=.3}){
 }
 function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.36);o.connect(g);g.connect(out());o.start(t);o.stop(t+.4)}
 function pitchOf(id,band){return BY[id].base+12*Math.floor(band/5)+PENT[band%5]}
-function sound(id,band,t,v=1,pan=0){
-  const m=pitchOf(id,band);
-  if(id==='keys'){tone({m,t,dur:1.1,vol:.13*v,pan});tone({type:'sine',m:m+12,t,dur:.7,vol:.04*v,pan})}
-  else if(id==='guitar')tone({type:'square',m,t,dur:.24,vol:.06*v,cut:2600,cutTo:900,pan});
-  else tone({type:'sawtooth',m,t,dur:.55,vol:.1*v,a:.05,cut:500,cutTo:2600,vib:4,pan});
+const CH=[[0,4,7],[9,0,4],[5,9,0],[7,11,2]];
+const barOf=sl=>Math.floor(sl/8)%4,strong=sl=>sl%4===0,velOf=sl=>sl%8===0?1:sl%2===0?.8:.6;
+function snap(m,bar){const pcs=CH[bar];let best=m,bd=99;for(let d=-6;d<=6;d++){const pc=((m+d)%12+12)%12;if(pcs.includes(pc)&&Math.abs(d)<bd){bd=Math.abs(d);best=m+d}}return best}
+function userPitch(n){const m=pitchOf(n.id,n.band);return strong(n.slot)?snap(m,barOf(n.slot)):m}
+function bandFor(id,m){let b=0,bd=99;for(let k=0;k<NB;k++){const d=Math.abs(pitchOf(id,k)-m);if(d<bd){bd=d;b=k}}return b}
+const dispBand=n=>n.m!==undefined?n.band:bandFor(n.id,userPitch(n));
+function voiceNote(id,m,t,{vel=1,dur=0,pan=0}={}){
+  if(id==='keys'){const d=dur||1.1;tone({m,t,dur:d,vol:.13*vel,pan});tone({type:'sine',m:m+12,t,dur:d*.6,vol:.04*vel,pan})}
+  else if(id==='guitar')tone({type:'square',m,t,dur:.24,vol:.065*vel,cut:2600,cutTo:900,pan});
+  else{const d=dur||.55;tone({type:'sawtooth',m,t,dur:d,vol:.1*vel,a:.05,cut:500,cutTo:2600,vib:d>.45?4:0,pan})}
 }
+function legato(list,n,sd,end){if(n.id==='guitar')return 0;let nx=end;list.forEach(o=>{if(o.id===n.id&&o.slot>n.slot&&o.slot<nx)nx=o.slot});return Math.min(1.6,Math.max(.22,(nx-n.slot)*sd*.95))}
 
 /* ---------- jam state ---------- */
 const mine=[];          // your call: {id,slot(0-31),band,p}
-let resp=[],mode='ECHO',loopNo=0,listen=0;
-const PROMPT=[[4,6],[6,7],[10,8],[14,7],[20,6]]; // band's opening question when your half is empty
+let resp=[],pending=[],mode='ECHO',listen=0;
+const PROMPT=[[4,6],[6,7],[10,8],[14,7],[20,6]]; // the band's opening question while your half is empty
+const promptP={};
 let cur={slot:0,t:0};
-const rnd=n=>{const x=Math.sin(n*12.9898)*43758.5453;return x-Math.floor(x)};
 
+/* The band listens to your phrase and answers with one voice:
+   ECHO   keeps your rhythm and opening, then bends the tail onto new chord tones
+   ANSWER starts like you, turns the contour the other way, lands on the chord root
+   FILL   plays in your gaps, walking between the notes you left */
 function answer(loop){
-  mode=MODES[loop%4];
-  const src=[...mine].sort((a,b)=>a.slot-b.slot);
-  if(!src.length)return[];
-  const swap=(id,k)=>OTHER[id][k%2];
+  mode=MODES[loop%3];
+  if(!mine.length)return[];
+  const bySlot={};mine.forEach(n=>{const m=userPitch(n);if(!bySlot[n.slot]||m>bySlot[n.slot].m)bySlot[n.slot]={slot:n.slot,m}});
+  const call=Object.values(bySlot).sort((a,b)=>a.slot-b.slot);
+  const count={};mine.forEach(n=>count[n.id]=(count[n.id]||0)+1);
+  const dom=Object.keys(count).sort((a,b)=>count[b]-count[a])[0],who=OTHER[dom][loop%2];
+  const shift=BY[who].base-BY[dom].base,busy=call.length>8;
+  const src=busy?call.filter(n=>n.slot%2===0):call;
   let r=[];
-  if(mode==='ECHO')r=src.map((n,k)=>({id:swap(n.id,k),slot:n.slot+HALF,band:Math.min(NB-1,n.band+1)}));
-  else if(mode==='ANSWER'){
-    const mean=src.reduce((s,n)=>s+n.band,0)/src.length;
-    r=src.map((n,k)=>({id:swap(n.id,k+1),slot:n.slot+HALF,band:Math.max(0,Math.min(NB-1,Math.round(2*mean-n.band)))}));
-    r[r.length-1].band=5;
-  }else if(mode==='MIRROR')r=src.map((n,k)=>({id:swap(n.id,k),slot:n.slot===0?HALF:SLOTS-n.slot,band:n.band}));
-  else{
-    const used=new Set(src.map(n=>n.slot));
-    const gaps=[];for(let s=0;s<HALF;s+=2)if(!used.has(s))gaps.push(s);
-    const n=Math.min(gaps.length,src.length+2);
-    for(let k=0;k<n;k++){const g=gaps[Math.floor(rnd(loop*13+k)*gaps.length)];if(!r.some(x=>x.slot===g+HALF))r.push({id:swap(src[k%src.length].id,k),slot:g+HALF,band:Math.floor(rnd(loop*7+k)*NB)})}
+  if(mode==='ECHO'){
+    const keep=Math.ceil(src.length*.6);
+    r=src.map((n,k)=>{const sl=n.slot+HALF;let m=n.m+shift;if(k>=keep)m=snap(m+(k%2?-3:4),barOf(sl));return{slot:sl,m}});
+  }else if(mode==='ANSWER'){
+    const pivot=src[0].m,half=Math.max(1,Math.ceil(src.length/2));
+    r=src.map((n,k)=>{const sl=n.slot+HALF;let m=(k<half?n.m:2*pivot-n.m)+shift;if(strong(sl))m=snap(m,barOf(sl));return{slot:sl,m}});
+    const last=r[r.length-1];let root=ROOTS[barOf(last.slot)]+24;while(root<last.m-6)root+=12;while(root>last.m+6)root-=12;last.m=root;last.land=true;
+  }else{
+    const used=new Set(call.map(n=>n.slot)),gaps=[];
+    for(let sl=0;sl<HALF;sl++)if(!used.has(sl)&&(sl%2===0||used.has(sl-1)||used.has(sl+1)))gaps.push(sl);
+    const want=Math.max(3,Math.min(10,12-call.length)),stepN=Math.max(1,Math.floor(gaps.length/want));
+    r=gaps.filter((_,i)=>i%stepN===0).slice(0,want).map(sl=>{
+      const prev=[...call].reverse().find(n=>n.slot<sl)||call[0],next=call.find(n=>n.slot>sl)||call[call.length-1];
+      const f=next.slot===prev.slot?.5:(sl-prev.slot)/(next.slot-prev.slot);
+      return{slot:sl+HALF,m:snap(Math.round(prev.m+(next.m-prev.m)*f)+shift,barOf(sl))}});
   }
-  // drop duplicates on the same spot
-  const seen=new Set();return r.filter(n=>{const k=n.slot+':'+n.band;if(seen.has(k))return false;seen.add(k);n.p=0;n.fresh=true;return true}).slice(0,14);
+  r.forEach(n=>{while(n.m<BY[who].base-5)n.m+=12;while(n.m>BY[who].base+31)n.m-=12;n.id=who;n.band=bandFor(who,n.m);n.p=0;n.fresh=true});
+  return r;
 }
 
-function backing(s,t){
-  const b=Math.floor(s/8)%4,e=s%8,root=ROOTS[b];
-  if(e===0||e===4||(e===5&&b%2)){kick(t);events.push({t,fn:()=>hits.push({slot:s,k:'kick',l:1})})}
-  if(e===2||e===6){noise(t,{bp:1800,dur:.16,vol:.3});events.push({t,fn:()=>hits.push({slot:s,k:'snare',l:1})})}
-  noise(t,{hp:7500,dur:.04,vol:e%2?.05:.08});
-  const bm={0:0,3:0,4:7,6:12}[e];
-  if(bm!==undefined){tone({type:'sawtooth',m:root+bm,t,dur:.3,vol:.22,cut:600,cutTo:340});events.push({t,fn:()=>hits.push({slot:s,k:'bass',l:1})})}
-  if(e===0)PROG[b].forEach(m=>tone({type:'sine',m:m-12,t,dur:60/bpm*4,vol:.02,a:.4}));
+const hit=(sl,k,t)=>events.push({t,fn:()=>hits.push({slot:sl,k,l:1})});
+function backing(sl,t){
+  const b=Math.floor(sl/8),bb=b%4,e=sl%8,root=ROOTS[bb],turn=(b===3||b===7)&&e>=4;
+  if(e===0||(e===4&&!turn)||(e===5&&bb%2&&!turn)){kick(t);hit(sl,'kick',t)}
+  if(turn){noise(t,{bp:1500+e*260,dur:.12,vol:.16+.06*(e-4)});hit(sl,'snare',t)}
+  else if(e===2||e===6){noise(t,{bp:1800,dur:.16,vol:.3});hit(sl,'snare',t)}
+  noise(t,{hp:7500,dur:.04,vol:e%2?.045:.08});
+  const bm=turn?[31,33,35,36][e-4]-root:{0:0,3:0,4:7,6:12}[e];
+  if(bm!==undefined){tone({type:'sawtooth',m:root+bm,t,dur:.3,vol:.22,cut:600,cutTo:340});hit(sl,'bass',t)}
+  if(e===0)PROG[bb].forEach(m=>tone({type:'sine',m:m-12,t,dur:60/bpm*4,vol:.02,a:.4}));
 }
 function sched(){
   const sd=60/bpm/2;
   while(nextT<ac.currentTime+.12){
-    const s=slot%SLOTS,t=nextT,lp=Math.floor(slot/SLOTS);
-    events.push({t,fn:()=>{cur={slot,t}}});
-    backing(s,t);
-    if(s<HALF){
-      mine.forEach(n=>{if(n.slot===s){sound(n.id,n.band,t,1,.35);events.push({t,fn:()=>{n.p=1;rings.push({x:n,l:1})}})}});
-      if(!mine.length)PROMPT.forEach(([ps,pb])=>{if(ps===s){sound('horn',pb,t,.45,-.3);events.push({t,fn:()=>{promptP[ps]=1}})}});
+    const sl=slot%SLOTS,lp=Math.floor(slot/SLOTS),st=slot,t0=nextT,t=t0+(sl%2?sd*.17:0);
+    events.push({t:t0,fn:()=>{cur={slot:st,t:t0}}});
+    backing(sl,t);
+    if(sl<HALF){
+      mine.forEach(n=>{if(n.slot===sl){voiceNote(n.id,userPitch(n),t,{vel:velOf(sl),dur:legato(mine,n,sd,HALF),pan:.35});events.push({t,fn:()=>{n.p=1;rings.push({x:n,l:1})}})}});
+      if(!mine.length)PROMPT.forEach(([ps,pb])=>{if(ps===sl){voiceNote('horn',pitchOf('horn',pb),t,{vel:.45,pan:-.3});events.push({t,fn:()=>{promptP[ps]=1}})}});
     }
-    if(s===HALF){const r=pending=answer(lp);events.push({t,fn:()=>{resp=r;listen=1;loopNo=lp}})}
-    if(s>=HALF){
-      pending.forEach(n=>{if(n.slot===s){sound(n.id,n.band,t,.9,-.35);events.push({t,fn:()=>{n.p=1;n.fresh=false;rings.push({x:n,l:1,resp:true})}})}});
-    }
+    if(sl===HALF){const r=pending=answer(lp);events.push({t:t0,fn:()=>{resp=r;listen=1}})}
+    if(sl>=HALF)pending.forEach(n=>{if(n.slot===sl){voiceNote(n.id,n.m,t,{vel:velOf(sl)*(n.land?1:.9),dur:n.land?1.4:legato(pending,n,sd,SLOTS),pan:-.35});events.push({t,fn:()=>{n.p=1;n.fresh=false;rings.push({x:n,l:1})}})}});
     nextT+=sd;slot++;
   }
 }
-let pending=[];
-const promptP={};
 
 /* ---------- geometry ---------- */
 let W=0,H=0,cX=0,cY=0,R=0,r0=0,grain=null;
@@ -221,7 +237,7 @@ let hover=null,lastKey='',mx=-99,my=-99;
 function preview(x,y){
   mx=x;my=y;const cell=cellAt(x,y);hover=cell;
   const key=cell?voice+cell.slot+':'+cell.band:'';
-  if(cell&&key!==lastKey&&ac)sound(voice,cell.band,ac.currentTime+.005,.55,.35);
+  if(cell&&key!==lastKey&&ac)voiceNote(voice,userPitch({id:voice,slot:cell.slot,band:cell.band}),ac.currentTime+.005,{vel:.55,pan:.35});
   lastKey=key;
 }
 stage.addEventListener('pointermove',e=>{if(e.target!==cv)return;preview(e.clientX,e.clientY)});
@@ -257,7 +273,7 @@ function frame(){
   // live spectrum band
   const bars=Math.floor(W/7);
   if(an)an.getByteFrequencyData(fbuf);
-  c.fillStyle='rgba(179,173,242,.3)';
+  c.fillStyle='rgba(255,255,255,.5)';
   for(let i=0;i<bars;i++){const v=an?fbuf[Math.floor(Math.abs(i-bars/2)/(bars/2)*90)]/255:0,h=6+v*R*.55;c.fillRect(i*7,cY-h/2,2,h)}
 
   // band rings
@@ -274,7 +290,7 @@ function frame(){
     const a=angOf(hover.slot),col=BY[voice].color;
     c.strokeStyle=col;c.globalAlpha=.25;c.setLineDash([2,5]);
     c.beginPath();c.moveTo(cX+Math.cos(a)*r0*.6,cY+Math.sin(a)*r0*.6);c.lineTo(cX+Math.cos(a)*R*1.08,cY+Math.sin(a)*R*1.08);c.stroke();
-    c.beginPath();c.arc(cX,cY,radOf(hover.band),-Math.PI/2,Math.PI/2);c.stroke();c.setLineDash([]);c.globalAlpha=1;
+    c.beginPath();c.arc(cX,cY,radOf(bandFor(voice,userPitch({id:voice,slot:hover.slot,band:hover.band}))),-Math.PI/2,Math.PI/2);c.stroke();c.setLineDash([]);c.globalAlpha=1;
   }
   // dotted outer ring + backing hits
   for(let i=0;i<SLOTS;i++){
@@ -300,7 +316,7 @@ function frame(){
 
   // rings when notes speak
   for(let i=rings.length-1;i>=0;i--){const g=rings[i];g.l-=.03;if(g.l<=0){rings.splice(i,1);continue}
-    const [x,y]=pos(g.x.slot,g.x.band);c.strokeStyle=BY[g.x.id].color;c.globalAlpha=g.l*.6;c.lineWidth=1.2;
+    const [x,y]=pos(g.x.slot,dispBand(g.x));c.strokeStyle=BY[g.x.id].color;c.globalAlpha=g.l*.6;c.lineWidth=1.2;
     c.beginPath();c.arc(x,y,10+(1-g.l)*34,0,7);c.stroke();c.globalAlpha=1}
   // the band's opening question (only while your half is empty)
   if(!mine.length&&running)PROMPT.forEach(([s,b])=>{const [x,y]=pos(s,b),p=promptP[s]||0;promptP[s]=p*.9;
@@ -312,12 +328,12 @@ function frame(){
   }
   // your call: solid on the right
   for(const n of mine){
-    const [x,y]=pos(n.slot,n.band);
+    const [x,y]=pos(n.slot,dispBand(n));
     shape(GEO[n.id],x,y,.62*(1+n.p*.55),angOf(n.slot)+Math.PI/2,BY[n.id].color,false);n.p*=.9;
   }
   // hover ghost
   if(hover){
-    const [x,y]=pos(hover.slot,hover.band),col=BY[voice].color,m=pitchOf(voice,hover.band);
+    const m=userPitch({id:voice,slot:hover.slot,band:hover.band}),[x,y]=pos(hover.slot,bandFor(voice,m)),col=BY[voice].color;
     c.globalAlpha=.9;shape(GEO[voice],x,y,.7,angOf(hover.slot)+Math.PI/2,col,true);c.globalAlpha=1;
     c.fillStyle=col;c.font='700 12px "Space Mono",monospace';c.textAlign='left';c.fillText(NAMES[m%12]+Math.floor(m/12-1),x+16,y-12);
   }
@@ -332,7 +348,7 @@ function frame(){
   if(W>640){
     c.fillStyle='rgba(233,230,220,.7)';c.font='400 12px "Space Mono",monospace';c.textAlign='left';
     const tx=W-250,ty=H*.2;
-    ['OBJECT JAM {','   CALL     = YOU','   RESPONSE = BAND','   MODE     = '+mode,'   BARS     = 4 + 4','}'].forEach((l,i)=>c.fillText(l,tx,ty+i*17));
+    ['OBJECT JAM {','   CALL     = YOU','   RESPONSE = BAND','   MODE     = '+mode,'   BARS     = 4 + 4','   SWING    = 0.17','}'].forEach((l,i)=>c.fillText(l,tx,ty+i*17));
     c.strokeStyle='rgba(233,230,220,.5)';c.lineWidth=1;c.beginPath();c.moveTo(tx-200,ty+118);c.lineTo(tx+170,ty+118);c.stroke();
     c.fillStyle='rgba(233,230,220,.55)';for(let i=0;i<9;i++)c.fillRect(W*.08,H*.62+i*4,46,1.6);
   }
