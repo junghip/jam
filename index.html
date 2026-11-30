@@ -270,12 +270,8 @@ function frame(){
   // your half, a touch lighter
   c.fillStyle='rgba(233,230,220,.028)';c.beginPath();c.moveTo(cX,cY);c.arc(cX,cY,R+30,-Math.PI/2,Math.PI/2);c.closePath();c.fill();
 
-  // live spectrum band
-  const bars=Math.floor(W/7);
+  // level only feeds the outer ring now
   if(an)an.getByteFrequencyData(fbuf);
-  c.fillStyle='rgba(255,255,255,.5)';
-  for(let i=0;i<bars;i++){const v=an?fbuf[Math.floor(Math.abs(i-bars/2)/(bars/2)*90)]/255:0,h=6+v*R*.55;c.fillRect(i*7,cY-h/2,2,h)}
-
   // band rings
   c.strokeStyle='rgba(233,230,220,.06)';c.lineWidth=1;
   for(let b=0;b<NB;b++){c.beginPath();c.arc(cX,cY,radOf(b),0,7);c.stroke()}
@@ -294,8 +290,9 @@ function frame(){
   }
   // dotted outer ring + backing hits
   for(let i=0;i<SLOTS;i++){
-    const a=angOf(i),x=cX+Math.cos(a)*(R+18),y=cY+Math.sin(a)*(R+18),edge=i===0||i===HALF,bar=i%8===0;
-    c.fillStyle=edge?'#c9f25c':'#3d3c39';c.beginPath();c.arc(x,y,edge?7:bar?5:3,0,7);c.fill();
+    const v=an?fbuf[4+Math.floor(Math.abs(((i+SLOTS/4)%SLOTS)-SLOTS/2)/(SLOTS/2)*60)]/255:0,lift=v*v*R*.05;
+    const a=angOf(i),x=cX+Math.cos(a)*(R+18+lift),y=cY+Math.sin(a)*(R+18+lift),edge=i===0||i===HALF,bar=i%8===0;
+    c.fillStyle=edge?'#c9f25c':`rgba(${61+v*90|0},${60+v*88|0},${57+v*80|0},1)`;c.beginPath();c.arc(x,y,(edge?7:bar?5:3)+v*1.6,0,7);c.fill();
   }
   for(let i=hits.length-1;i>=0;i--){
     const h=hits[i];h.l-=.04;if(h.l<=0){hits.splice(i,1);continue}
