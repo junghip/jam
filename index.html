@@ -7,11 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"JamPenelope";src:local("Penelope"),local("Penelope Regular"),local("Penelope-Regular"),url("fonts/Penelope.woff2") format("woff2");font-display:swap}
 /* VOICE: late-night jam poster, chalk on blackboard, a little code-art
    IDEA: call and response. Right half is yours, left half is the band answering what it heard
    PICTURE: dotted ring split down the middle; your solid shapes, the band's chalk outlines answering
    COLOUR and TYPE: chalk black, yellow #e8dd4c, sky #86cdf2, lime #c9f25c, lavender #b3adf2 / Space Mono
-   LAYOUT: full-screen stage; free mono words in the margins, hint + voices bottom-right */
+   LAYOUT: full-screen stage; free mono words in the margins, voices bottom-right */
 :root{color-scheme:dark;--bg:#141414;--chalk:#e9e6dc;--yel:#e8dd4c;--sky:#86cdf2;--lime:#c9f25c;--lav:#b3adf2}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
@@ -19,8 +20,8 @@ body{color:var(--chalk);font:14px/1.4 "Space Mono",ui-monospace,monospace}
 .stage{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:none}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .dock{cursor:auto;position:absolute;right:clamp(12px,3vw,40px);bottom:clamp(14px,2.6vw,32px);display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:min(560px,70vw)}
-.hint{margin:0;font:400 12px/1.6 "Space Mono",monospace;letter-spacing:.06em;color:rgba(233,230,220,.78);text-align:right;pointer-events:none}
-.hint b{color:var(--lime);font-weight:700}
+
+
 .voices{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 6px}
 .voices button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid transparent;border-radius:2px;background:transparent;color:#8d8a82;font:700 13px/1 "Space Mono",monospace;letter-spacing:.12em;cursor:pointer}
 .voices button svg{width:26px;height:22px;opacity:.55}
@@ -45,7 +46,6 @@ body{color:var(--chalk);font:14px/1.4 "Space Mono",ui-monospace,monospace}
 <div class="stage" id="stage">
   <canvas id="cv"></canvas>
   <div class="dock">
-    <p class="hint" id="hint">PICK AN INSTRUMENT,<br>THEN HOVER THE <b>RIGHT HALF</b> TO HEAR IT.<br>CLICK TO KEEP THE NOTE.</p>
     <div class="voices" id="voices" role="group" aria-label="Voices"></div>
   </div>
 </div>
@@ -103,7 +103,6 @@ function svg(v){
 let voice='horn';
 $('voices').innerHTML=V.map((v,k)=>`<button data-id="${v.id}" style="--c:${v.color}" aria-pressed="${v.id===voice}" aria-label="${v.name}, key ${k+1}">${svg(v)}${v.name}</button>`).join('')+`<button class="clr" id="clr">CLEAR</button>`;
 function pick(id){voice=id;document.querySelectorAll('.voices [data-id]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))}
-if(matchMedia('(hover: none)').matches)$('hint').innerHTML='PICK AN INSTRUMENT,<br>THEN DRAG ON THE <b>RIGHT HALF</b> TO HEAR IT.<br>LIFT YOUR FINGER TO KEEP THE NOTE.';
 $('voices').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){pick(b.dataset.id);ensure()}});
 $('clr').onclick=()=>{mine.length=0;resp=[];burst(cX+R*.5,cY,'#e9e6dc',24)};
 addEventListener('keydown',e=>{const k=+e.key;if(k>=1&&k<=3)pick(V[k-1].id)});
@@ -389,13 +388,20 @@ function frame(){
   // scattered words
   c.fillStyle='#e8dd4c';c.font='700 13px "Space Mono",monospace';
   WORDS.forEach(([w,deg])=>{const a=deg*Math.PI/180,rr=R+60+(w.length%2)*18;c.fillText(w,Math.min(W-30,Math.max(30,cX+Math.cos(a)*rr)),cY+Math.sin(a)*rr)});
-  // LISTEN, RESPOND, AND PLAY! — big, loose, sky blue, kept off the circle
-  {const sc=Math.max(.55,Math.min(1.25,W/1280)),mob=W<640;
-   const L=mob?[['LISTEN,',.05,.07,30,-4],['RESPOND,',.24,.14,26,3],['AND',.7,.06,20,7],['PLAY!',.64,.15,36,-6]]
-              :[['LISTEN,',.03,.15,58,-5],['RESPOND,',.05,.33,44,4],['AND',.79,.1,30,8],['PLAY!',.77,.27,72,-6]];
-   c.fillStyle='rgba(134,205,242,.92)';c.textAlign='left';
-   L.forEach(([w,x,y,sz,rot],i)=>{c.save();c.translate(W*x+Math.sin(T*.4+i)*3,H*y+Math.cos(T*.3+i*2)*3);c.rotate(rot*Math.PI/180);
-     c.font=`700 ${Math.round(sz*(mob?1:sc))}px "Space Mono",monospace`;c.fillText(w,0,0);c.restore()})}
+  // LISTEN, RESPOND, AND PLAY! — big, loose, sky blue, fitted into the margins so they never touch the circle
+  {const mob=W<640,ring=R+104;
+   const L=mob?[['LISTEN,','l',.055,32,-4],['RESPOND,','r',.06,28,4],['AND','l',.12,22,6],['PLAY!','r',.12,34,-6]]
+              :[['LISTEN,','l',.17,64,-5],['RESPOND,','r',.13,52,4],['AND','r',.27,34,8],['PLAY!','r',.42,78,-6]];
+   c.fillStyle='rgba(134,205,242,.92)';c.textAlign='left';c.textBaseline='alphabetic';
+   L.forEach(([w,side,y,sz,rot],i)=>{
+     let l,r;
+     if(mob){l=side==='l'?16:W/2+8;r=side==='l'?W/2-8:W-16}
+     else{l=side==='l'?24:cX+ring;r=side==='l'?cX-ring:W-24}
+     const fam='"JamPenelope","Space Mono",monospace';
+     c.font=`700 ${sz}px ${fam}`;let tw=c.measureText(w).width,size=sz;
+     if(tw>(r-l)*.92){size=sz*(r-l)*.92/tw;c.font=`700 ${size}px ${fam}`;tw=c.measureText(w).width}
+     const x=side==='l'?l+Math.max(0,(r-l-tw)*.15):r-tw-Math.max(0,(r-l-tw)*.2);
+     c.save();c.translate(x+Math.sin(T*.4+i)*3,H*y+size*.4+Math.cos(T*.3+i*2)*3);c.rotate(rot*Math.PI/180);c.fillText(w,0,0);c.restore()})}
   for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.x+=d.vx;d.y+=d.vy;d.vx*=.94;d.vy*=.94;d.l-=.025;if(d.l<=0){dust.splice(i,1);continue}
     c.globalAlpha=d.l;c.fillStyle=d.col;c.fillRect(d.x,d.y,2,2);c.globalAlpha=1}
   if(mx>0){c.strokeStyle=hover?BY[voice].color:'#5f5d58';c.lineWidth=1.2;c.beginPath();c.arc(mx,my,overBand?7:5,0,7);c.stroke();if(overBand){c.beginPath();c.moveTo(mx-5,my+5);c.lineTo(mx+5,my-5);c.stroke()}}
