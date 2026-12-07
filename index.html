@@ -34,9 +34,9 @@ body{color:var(--chalk);font:14px/1.4 "Space Mono",ui-monospace,monospace}
 .tut{position:fixed;inset:0;z-index:20;cursor:default;transition:opacity .5s}
 .tut.off{opacity:0;pointer-events:none}
 .tut canvas{position:absolute;inset:0;width:100%;height:100%}
-.cap{position:absolute;transform:translateX(-50%);text-align:center;pointer-events:none;font:700 clamp(14px,1.6vw,18px)/1.5 "Space Mono",monospace;letter-spacing:.08em;color:#e9e6dc;white-space:nowrap}
-.cap i{font-style:normal;color:#c9f25c;margin-right:.6em}
-.play{position:absolute;transform:translate(-50%,-50%);width:clamp(92px,9vw,120px);height:clamp(92px,9vw,120px);border-radius:50%;border:0;background:#86cdf2;color:#141414;font:700 18px "Space Mono",monospace;letter-spacing:.14em;cursor:pointer;box-shadow:0 0 0 0 rgba(134,205,242,.5);animation:ping 1.8s ease-out infinite}
+.cap{position:absolute;transform:translateX(-50%);text-align:center;pointer-events:none;font:400 clamp(13px,1.4vw,16px)/1.5 "Space Mono",monospace;letter-spacing:.08em;color:#e9e6dc;white-space:nowrap}
+.cap i{font-style:normal;color:#86cdf2;margin-right:.6em}
+.play{position:absolute;transform:translate(-50%,-50%);width:clamp(92px,9vw,120px);height:clamp(92px,9vw,120px);border-radius:50%;border:0;background:#86cdf2;color:#141414;font:400 17px "Space Mono",monospace;letter-spacing:.14em;cursor:pointer;box-shadow:0 0 0 0 rgba(134,205,242,.5);animation:ping 1.8s ease-out infinite}
 .play:focus-visible{outline:3px solid #e8dd4c;outline-offset:4px}
 @keyframes ping{0%{box-shadow:0 0 0 0 rgba(134,205,242,.55)}100%{box-shadow:0 0 0 28px rgba(134,205,242,0)}}
 @media(prefers-reduced-motion:reduce){.play{animation:none}}
@@ -280,7 +280,7 @@ const dust=[],rings=[],hits=[];
 function burst(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=.6+Math.random()*2.4;dust.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1,col})}}
 
 /* ---------- draw ---------- */
-const WORDS=[['MAKE',205],['IT',160],['UP',302],['AS',342],['YOU',14],['GO',40]];
+const WORDS=[['MAKE',212],['IT',244],['UP',282],['AS',318],['YOU',356],['GO',32]]; // reads clockwise: MAKE IT UP AS YOU GO
 function frame(){
   const now=ac?ac.currentTime:0;
   if(ac)while(events.length&&events[0].t<=now)events.shift().fn();
@@ -313,7 +313,7 @@ function frame(){
   yourFlash*=.93;const onYou=!!hover;
   c.fillStyle=`rgba(233,230,220,${onYou?.05:.03})`;c.beginPath();c.moveTo(cX,cY);c.arc(cX,cY,R+34,-Math.PI/2,Math.PI/2);c.closePath();c.fill();
   const side=running&&(cur.slot%SLOTS)>=HALF?Math.PI:0;arcRot+=(side-arcRot)*(still?1:.08);
-  c.strokeStyle=`rgba(201,242,92,${.35+(onYou&&side===0?.25:0)+yourFlash*.6})`;c.lineWidth=1.8+yourFlash*2;
+  c.strokeStyle=`rgba(233,230,220,${.35+(onYou&&side===0?.25:0)+yourFlash*.6})`;c.lineWidth=1.8+yourFlash*2;
   c.beginPath();c.arc(cX,cY,R+36,-Math.PI/2+arcRot,Math.PI/2+arcRot);c.stroke();
 
   // level only feeds the outer ring now
@@ -323,9 +323,9 @@ function frame(){
   for(let b=0;b<NB;b++){c.beginPath();c.arc(cX,cY,radOf(b),0,7);c.stroke()}
   // divider: the listening line
   listen*=.96;
-  c.strokeStyle=`rgba(201,242,92,${.25+listen*.75})`;c.lineWidth=1+listen*2.5;c.setLineDash([3,6]);
+  c.strokeStyle=`rgba(233,230,220,${.25+listen*.75})`;c.lineWidth=1+listen*2.5;c.setLineDash([3,6]);
   c.beginPath();c.moveTo(cX,cY-R-34);c.lineTo(cX,cY+R+34);c.stroke();c.setLineDash([]);
-  if(listen>.05){c.fillStyle=`rgba(201,242,92,${listen})`;c.font='700 11px "Space Mono",monospace';c.textAlign='center';c.fillText('LISTENING',cX,cY+R+50)}
+  if(listen>.05){c.fillStyle=`rgba(233,230,220,${listen})`;c.font='700 11px "Space Mono",monospace';c.textAlign='center';c.fillText('LISTENING',cX,cY+R+50)}
 
   // hover guide
   if(hover){
@@ -338,7 +338,7 @@ function frame(){
   for(let i=0;i<SLOTS;i++){
     const v=an?fbuf[4+Math.floor(Math.abs(((i+SLOTS/4)%SLOTS)-SLOTS/2)/(SLOTS/2)*60)]/255:0,lift=v*v*R*.05;
     const a=angOf(i),x=cX+Math.cos(a)*(R+18+lift),y=cY+Math.sin(a)*(R+18+lift),edge=i===0||i===HALF,bar=i%8===0;
-    c.fillStyle=edge?'#c9f25c':`rgba(${61+v*90|0},${60+v*88|0},${57+v*80|0},1)`;c.beginPath();c.arc(x,y,(edge?7:bar?5:3)+v*1.6,0,7);c.fill();
+    c.fillStyle=edge?'#e9e6dc':`rgba(${61+v*90|0},${60+v*88|0},${57+v*80|0},1)`;c.beginPath();c.arc(x,y,(edge?7:bar?5:3)+v*1.6,0,7);c.fill();
   }
   for(let i=hits.length-1;i>=0;i--){
     const h=hits[i];h.l-=.04;if(h.l<=0){hits.splice(i,1);continue}
@@ -355,7 +355,7 @@ function frame(){
     c.strokeStyle='#e9e6dc';c.lineWidth=1.5;c.beginPath();c.moveTo(cX+Math.cos(a)*r0*.5,cY+Math.sin(a)*r0*.5);c.lineTo(cX+Math.cos(a)*(R+26),cY+Math.sin(a)*(R+26));c.stroke();
   }
   c.fillStyle='#2b2a28';c.beginPath();c.arc(cX,cY,r0*.55,0,7);c.fill();
-  c.fillStyle='#c9f25c';c.beginPath();c.arc(cX,cY,3,0,7);c.fill();
+  c.fillStyle='#e9e6dc';c.beginPath();c.arc(cX,cY,3,0,7);c.fill();
 
   // rings when notes speak
   for(let i=rings.length-1;i>=0;i--){const g=rings[i];g.l-=.03;if(g.l<=0){rings.splice(i,1);continue}
@@ -382,7 +382,7 @@ function frame(){
   }
   // half labels
   c.font='700 12px "Space Mono",monospace';c.textAlign='center';
-  c.fillStyle='#c9f25c';c.fillText('YOUR SIDE →',cX+R*.5,cY+R+56);
+  c.fillStyle='#e9e6dc';c.fillText('YOUR SIDE →',cX+R*.5,cY+R+56);
   c.fillStyle='#8d8a82';c.fillText('← BAND\'S SIDE · '+mode,cX-R*.5,cY+R+56);
   if(overBand&&mx>0){c.fillStyle='#8d8a82';c.font='700 11px "Space Mono",monospace';c.textAlign='left';c.fillText('BAND IS PLAYING HERE',mx+12,my-10);c.fillText('YOUR SIDE IS ON THE RIGHT →',mx+12,my+6)}
   // scattered words
@@ -445,7 +445,7 @@ function tutFrame(){
   if(t>=3.6){shape(GEO.horn,p2x,p2y,.75*(t<3.9?1.4:1),angOf(12)+Math.PI/2,col,false,false,tx);
     if(t<4.4){tx.strokeStyle=col;tx.globalAlpha=1-(t-3.6)/.8;tx.beginPath();tx.arc(p2x,p2y,10+(t-3.6)*50,0,7);tx.stroke();tx.globalAlpha=1}}
   if(t>=5.3){const [qx,qy]=pos(44,9),k=Math.min(1,(t-5.3)/.4);tx.globalAlpha=k;shape(GEO.guitar,qx,qy,.85,angOf(44)+Math.PI/2,BY.guitar.color,true,false,tx);tx.globalAlpha=1;
-    tx.strokeStyle='rgba(201,242,92,.8)';tx.setLineDash([3,6]);tx.beginPath();tx.moveTo(cX,cY-R-34);tx.lineTo(cX,cY+R+34);tx.stroke();tx.setLineDash([])}
+    tx.strokeStyle='rgba(233,230,220,.8)';tx.setLineDash([3,6]);tx.beginPath();tx.moveTo(cX,cY-R-34);tx.lineTo(cX,cY+R+34);tx.stroke();tx.setLineDash([])}
   if(t<6.6){tx.fillStyle='#e9e6dc';tx.beginPath();tx.moveTo(x,y);tx.lineTo(x+4,y+17);tx.lineTo(x+8,y+12);tx.lineTo(x+15,y+13);tx.closePath();tx.fill()}
   requestAnimationFrame(tutFrame);
 }
