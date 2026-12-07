@@ -5,25 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JAM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Londrina+Outline&family=Londrina+Solid:wght@900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: late-night jam poster, chalk on blackboard, a little code-art
    IDEA: call and response. Right half is yours, left half is the band answering what it heard
    PICTURE: dotted ring split down the middle; your solid shapes, the band's chalk outlines answering
-   COLOUR and TYPE: chalk black, yellow #e8dd4c, sky #86cdf2, lime #c9f25c, lavender #b3adf2 / Londrina Outline + Solid, Space Mono
-   LAYOUT: full-screen stage; chalk words top-left, voices bottom-left, JAM bottom-right */
+   COLOUR and TYPE: chalk black, yellow #e8dd4c, sky #86cdf2, lime #c9f25c, lavender #b3adf2 / Space Mono
+   LAYOUT: full-screen stage; free mono words in the margins, hint + voices bottom-right */
 :root{color-scheme:dark;--bg:#141414;--chalk:#e9e6dc;--yel:#e8dd4c;--sky:#86cdf2;--lime:#c9f25c;--lav:#b3adf2}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
 body{color:var(--chalk);font:14px/1.4 "Space Mono",ui-monospace,monospace}
 .stage{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:none}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
-.words{position:absolute;left:clamp(14px,3vw,40px);top:clamp(10px,2.4vw,28px);pointer-events:none;font:400 clamp(30px,6.4vw,78px)/.95 "Londrina Outline",sans-serif;letter-spacing:.04em;color:var(--chalk);opacity:.85}
-.words span{display:inline-block}
-.words .a{transform:rotate(3deg)}.words .b{display:block;margin-left:.9em;transform:rotate(-3deg)}
-.words .c{position:absolute;left:5.6em;top:-.1em;transform:rotate(6deg)}
-.jam{position:absolute;right:clamp(10px,2.6vw,36px);bottom:clamp(6px,1.6vw,20px);font:900 clamp(60px,11vw,150px)/.8 "Londrina Solid",sans-serif;color:var(--sky);-webkit-text-stroke:3px #3a8fc4;paint-order:stroke;letter-spacing:.02em;pointer-events:none}
-.voices{cursor:auto;position:absolute;left:clamp(12px,3vw,40px);bottom:clamp(14px,2.6vw,32px);display:flex;flex-wrap:wrap;gap:4px 6px;max-width:min(520px,60vw)}
+.dock{cursor:auto;position:absolute;right:clamp(12px,3vw,40px);bottom:clamp(14px,2.6vw,32px);display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:min(560px,70vw)}
+.hint{margin:0;font:400 12px/1.6 "Space Mono",monospace;letter-spacing:.06em;color:rgba(233,230,220,.78);text-align:right;pointer-events:none}
+.hint b{color:var(--lime);font-weight:700}
+.voices{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 6px}
 .voices button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid transparent;border-radius:2px;background:transparent;color:#8d8a82;font:700 13px/1 "Space Mono",monospace;letter-spacing:.12em;cursor:pointer}
 .voices button svg{width:26px;height:22px;opacity:.55}
 .voices button[aria-pressed=true]{color:var(--c);border-color:var(--c)}
@@ -31,15 +29,16 @@ body{color:var(--chalk);font:14px/1.4 "Space Mono",ui-monospace,monospace}
 .voices button:hover{color:var(--chalk)}
 .voices button:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
 .voices .clr{color:#5f5d58}
-@media(max-width:640px){.voices{max-width:calc(100% - 24px);bottom:clamp(70px,22vw,120px)}.voices button{padding:0 8px;letter-spacing:.06em;font-size:12px}.voices button svg{width:20px}.stage{cursor:default}}
+@media(max-width:640px){.dock{left:12px;right:12px;max-width:none}.voices button{padding:0 8px;letter-spacing:.06em;font-size:12px}.voices button svg{width:20px}.stage{cursor:default}}
 </style>
 </head>
 <body>
 <div class="stage" id="stage">
   <canvas id="cv"></canvas>
-  <div class="words" aria-hidden="true"><span class="a">LISTEN,</span><span class="c">PLAY!</span><span class="b">RESPOND,</span></div>
-  <div class="voices" id="voices" role="group" aria-label="Voices"></div>
-  <div class="jam" aria-hidden="true">JAM</div>
+  <div class="dock">
+    <p class="hint" id="hint">PICK AN INSTRUMENT,<br>THEN HOVER THE <b>RIGHT HALF</b> TO HEAR IT.<br>CLICK TO KEEP THE NOTE.</p>
+    <div class="voices" id="voices" role="group" aria-label="Voices"></div>
+  </div>
 </div>
 
 <script>
@@ -90,6 +89,7 @@ function svg(v){
 let voice='horn';
 $('voices').innerHTML=V.map((v,k)=>`<button data-id="${v.id}" style="--c:${v.color}" aria-pressed="${v.id===voice}" aria-label="${v.name}, key ${k+1}">${svg(v)}${v.name}</button>`).join('')+`<button class="clr" id="clr">CLEAR</button>`;
 function pick(id){voice=id;document.querySelectorAll('.voices [data-id]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))}
+if(matchMedia('(hover: none)').matches)$('hint').innerHTML='PICK AN INSTRUMENT,<br>THEN DRAG ON THE <b>RIGHT HALF</b> TO HEAR IT.<br>LIFT YOUR FINGER TO KEEP THE NOTE.';
 $('voices').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){pick(b.dataset.id);ensure()}});
 $('clr').onclick=()=>{mine.length=0;resp=[];burst(cX+R*.5,cY,'#e9e6dc',24)};
 addEventListener('keydown',e=>{const k=+e.key;if(k>=1&&k<=3)pick(V[k-1].id)});
@@ -182,7 +182,7 @@ function answer(loop){
   return r;
 }
 
-const hit=(sl,k,t)=>events.push({t,fn:()=>hits.push({slot:sl,k,l:1})});
+const hit=(sl,k,t)=>events.push({t,fn:()=>{hits.push({slot:sl,k,l:1});if(k==='kick')bgPulse=1}});
 function backing(sl,t){
   const b=Math.floor(sl/8),bb=b%4,e=sl%8,root=ROOTS[bb],turn=(b===3||b===7)&&e>=4;
   if(e===0||(e===4&&!turn)||(e===5&&bb%2&&!turn)){kick(t);hit(sl,'kick',t)}
@@ -197,7 +197,7 @@ function sched(){
   const sd=60/bpm/2;
   while(nextT<ac.currentTime+.12){
     const sl=slot%SLOTS,lp=Math.floor(slot/SLOTS),st=slot,t0=nextT,t=t0+(sl%2?sd*.17:0);
-    events.push({t:t0,fn:()=>{cur={slot:st,t:t0}}});
+    events.push({t:t0,fn:()=>{cur={slot:st,t:t0};if(sl%8===0&&!still)bgRipples.push({r:R+30,l:1})}});
     backing(sl,t);
     if(sl<HALF){
       mine.forEach(n=>{if(n.slot===sl){voiceNote(n.id,userPitch(n),t,{vel:velOf(sl),dur:legato(mine,n,sd,HALF),pan:.35});events.push({t,fn:()=>{n.p=1;rings.push({x:n,l:1})}})}});
@@ -210,12 +210,14 @@ function sched(){
 }
 
 /* ---------- geometry ---------- */
-let W=0,H=0,cX=0,cY=0,R=0,r0=0,grain=null;
+let W=0,H=0,cX=0,cY=0,R=0,r0=0,grain=null,motes=[],bgPulse=0,yourFlash=0,overBand=false;
+const bgRipples=[],still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fit(){
   const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
   cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);
-  const mob=W<640;cX=mob?W/2:W*.52;cY=mob?H*.44:H*.5;
-  R=Math.min(mob?W*.4:W*.3,mob?H*.29:H*.35);r0=R*.24;
+  const mob=W<640;cX=mob?W/2:W*.46;cY=mob?H*.42:H*.46;
+  R=Math.min(mob?W*.4:W*.28,mob?H*.27:H*.33);r0=R*.24;
+  motes=Array.from({length:mob?40:80},()=>({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*1.2,s:.08+Math.random()*.25,ph:Math.random()*6.28}));
   const g=document.createElement('canvas');g.width=g.height=180;const gx=g.getContext('2d'),img=gx.createImageData(180,180);
   for(let i=0;i<img.data.length;i+=4){const v=Math.random()*255;img.data[i]=img.data[i+1]=img.data[i+2]=v;img.data[i+3]=Math.random()<.5?22:0}
   gx.putImageData(img,0,0);grain=c.createPattern(g,'repeat');
@@ -236,6 +238,7 @@ function cellAt(x,y){
 let hover=null,lastKey='',mx=-99,my=-99;
 function preview(x,y){
   mx=x;my=y;const cell=cellAt(x,y);hover=cell;
+  overBand=!cell&&x<cX&&Math.hypot(x-cX,y-cY)<R*1.15;
   const key=cell?voice+cell.slot+':'+cell.band:'';
   if(cell&&key!==lastKey&&ac)voiceNote(voice,userPitch({id:voice,slot:cell.slot,band:cell.band}),ac.currentTime+.005,{vel:.55,pan:.35});
   lastKey=key;
@@ -250,9 +253,10 @@ stage.addEventListener('pointerup',e=>{
     if(k>=0){mine.splice(k,1);burst(x,y,'#6b6962',8)}
     else{mine.push({id:voice,slot:cell.slot,band:cell.band,p:1});burst(x,y,BY[voice].color,14)}
   }
-  if(e.pointerType!=='mouse'){hover=null;lastKey='';mx=my=-99}
+  else if(e.clientX<cX&&Math.hypot(e.clientX-cX,e.clientY-cY)<R*1.15){yourFlash=1;burst(e.clientX,e.clientY,'#5f5d58',6)}
+  if(e.pointerType!=='mouse'){hover=null;lastKey='';mx=my=-99;overBand=false}
 });
-stage.addEventListener('pointerleave',()=>{hover=null;lastKey='';mx=my=-99});
+stage.addEventListener('pointerleave',()=>{hover=null;lastKey='';mx=my=-99;overBand=false});
 
 /* ---------- fx ---------- */
 const dust=[],rings=[],hits=[];
@@ -263,12 +267,32 @@ const WORDS=[['MAKE',205],['IT',160],['UP',302],['AS',342],['YOU',14],['GO',40]]
 function frame(){
   const now=ac?ac.currentTime:0;
   if(ac)while(events.length&&events[0].t<=now)events.shift().fn();
+  const T=still?0:performance.now()/1000,M=Math.max(W,H);
   c.fillStyle='#141414';c.fillRect(0,0,W,H);
-  c.fillStyle='rgba(60,110,130,.16)';c.beginPath();c.arc(W*.12,H*.05,Math.max(W,H)*.16,0,7);c.fill();
-  c.beginPath();c.arc(W*.95,H*.92,Math.max(W,H)*.14,0,7);c.fill();
+  // drifting chalk smudges that breathe with the kick
+  bgPulse*=.9;
+  c.fillStyle=`rgba(60,110,130,${.15+bgPulse*.05})`;
+  c.beginPath();c.arc(W*.12+Math.sin(T*.07)*W*.05,H*.06+Math.cos(T*.05)*H*.06,M*(.16+.008*Math.sin(T*.4)+bgPulse*.012),0,7);c.fill();
+  c.beginPath();c.arc(W*.93+Math.cos(T*.06)*W*.04,H*.9+Math.sin(T*.08)*H*.05,M*(.14+.008*Math.cos(T*.35)+bgPulse*.012),0,7);c.fill();
+  c.fillStyle='rgba(120,110,170,.07)';c.beginPath();c.arc(W*(.62+.12*Math.sin(T*.03)),H*(.1+.08*Math.cos(T*.04)),M*.1,0,7);c.fill();
+  // one slow ripple per bar, crossing the whole board
+  for(let i=bgRipples.length-1;i>=0;i--){const g=bgRipples[i];g.r+=2.4;g.l=1-g.r/M;if(g.l<=0){bgRipples.splice(i,1);continue}
+    c.strokeStyle=`rgba(233,230,220,${.05*g.l})`;c.lineWidth=1;c.beginPath();c.arc(cX,cY,g.r,0,7);c.stroke()}
+  // floating chalk dust
+  c.fillStyle='rgba(233,230,220,.22)';
+  motes.forEach(m=>{if(!still){m.y-=m.s;m.x+=Math.sin(T*.6+m.ph)*.15;if(m.y<-4){m.y=H+4;m.x=Math.random()*W}}c.fillRect(m.x,m.y,m.r,m.r)});
 
-  // your half, a touch lighter
-  c.fillStyle='rgba(233,230,220,.028)';c.beginPath();c.moveTo(cX,cY);c.arc(cX,cY,R+30,-Math.PI/2,Math.PI/2);c.closePath();c.fill();
+  // the band's half: darker and hatched, not for you
+  c.save();c.beginPath();c.moveTo(cX,cY);c.arc(cX,cY,R+34,Math.PI/2,Math.PI*1.5);c.closePath();c.clip();
+  c.fillStyle='rgba(0,0,0,.28)';c.fillRect(cX-R-40,cY-R-40,R+40,2*R+80);
+  c.strokeStyle=`rgba(233,230,220,${overBand?.07:.04})`;c.lineWidth=1;
+  for(let k=-2*R;k<2*R;k+=9){c.beginPath();c.moveTo(cX-R-40+k,cY+R+40);c.lineTo(cX-R-40+k+2*R+80,cY-R-40);c.stroke()}
+  c.restore();
+  // your half: lighter, with a lime edge that brightens when you're on it or knock on the other side
+  yourFlash*=.93;const onYou=!!hover;
+  c.fillStyle=`rgba(233,230,220,${onYou?.05:.03})`;c.beginPath();c.moveTo(cX,cY);c.arc(cX,cY,R+34,-Math.PI/2,Math.PI/2);c.closePath();c.fill();
+  c.strokeStyle=`rgba(201,242,92,${.3+(onYou?.25:0)+yourFlash*.6})`;c.lineWidth=1.5+yourFlash*2;
+  c.beginPath();c.arc(cX,cY,R+36,-Math.PI/2,Math.PI/2);c.stroke();
 
   // level only feeds the outer ring now
   if(an)an.getByteFrequencyData(fbuf);
@@ -336,22 +360,19 @@ function frame(){
   }
   // half labels
   c.font='700 12px "Space Mono",monospace';c.textAlign='center';
-  c.fillStyle='#e9e6dc';c.fillText('YOU →',cX+R*.5,cY+R+50);
-  c.fillStyle='#8d8a82';c.fillText('← BAND · '+mode,cX-R*.5,cY+R+50);
+  c.fillStyle='#c9f25c';c.fillText('YOUR SIDE →',cX+R*.5,cY+R+56);
+  c.fillStyle='#8d8a82';c.fillText('← BAND\'S SIDE · '+mode,cX-R*.5,cY+R+56);
+  if(overBand&&mx>0){c.fillStyle='#8d8a82';c.font='700 11px "Space Mono",monospace';c.textAlign='left';c.fillText('BAND IS PLAYING HERE',mx+12,my-10);c.fillText('YOUR SIDE IS ON THE RIGHT →',mx+12,my+6)}
   // scattered words
   c.fillStyle='#e8dd4c';c.font='700 13px "Space Mono",monospace';
   WORDS.forEach(([w,deg])=>{const a=deg*Math.PI/180,rr=R+60+(w.length%2)*18;c.fillText(w,Math.min(W-30,Math.max(30,cX+Math.cos(a)*rr)),cY+Math.sin(a)*rr)});
-  // code note
-  if(W>640){
-    c.fillStyle='rgba(233,230,220,.7)';c.font='400 12px "Space Mono",monospace';c.textAlign='left';
-    const tx=W-250,ty=H*.2;
-    ['OBJECT JAM {','   CALL     = YOU','   RESPONSE = BAND','   MODE     = '+mode,'   BARS     = 4 + 4','   SWING    = 0.17','}'].forEach((l,i)=>c.fillText(l,tx,ty+i*17));
-    c.strokeStyle='rgba(233,230,220,.5)';c.lineWidth=1;c.beginPath();c.moveTo(tx-200,ty+118);c.lineTo(tx+170,ty+118);c.stroke();
-    c.fillStyle='rgba(233,230,220,.55)';for(let i=0;i<9;i++)c.fillRect(W*.08,H*.62+i*4,46,1.6);
-  }
+  // listen, respond and play — free mono words in the margins
+  c.fillStyle='rgba(233,230,220,.72)';c.font='400 13px "Space Mono",monospace';c.textAlign='left';
+  (W<640?[['LISTEN,',.05,.06],['RESPOND,',.3,.1],['AND',.62,.06],['PLAY!',.74,.13]]
+        :[['LISTEN,',.035,.12],['RESPOND,',.07,.27],['AND',.8,.1],['PLAY!',.86,.24]]).forEach(([w,x,y])=>c.fillText(w,W*x,H*y));
   for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.x+=d.vx;d.y+=d.vy;d.vx*=.94;d.vy*=.94;d.l-=.025;if(d.l<=0){dust.splice(i,1);continue}
     c.globalAlpha=d.l;c.fillStyle=d.col;c.fillRect(d.x,d.y,2,2);c.globalAlpha=1}
-  if(mx>0){c.strokeStyle=hover?BY[voice].color:'#5f5d58';c.lineWidth=1.2;c.beginPath();c.arc(mx,my,5,0,7);c.stroke()}
+  if(mx>0){c.strokeStyle=hover?BY[voice].color:'#5f5d58';c.lineWidth=1.2;c.beginPath();c.arc(mx,my,overBand?7:5,0,7);c.stroke();if(overBand){c.beginPath();c.moveTo(mx-5,my+5);c.lineTo(mx+5,my-5);c.stroke()}}
   c.fillStyle=grain;c.fillRect(0,0,W,H);
   requestAnimationFrame(frame);
 }
