@@ -7,61 +7,72 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-@font-face{font-family:"JamPenelope";src:local("Penelope"),local("Penelope Regular"),local("Penelope-Regular"),url("fonts/Penelope.woff2") format("woff2");font-display:swap}
 /* VOICE: late-night jam poster, chalk on blackboard, a little code-art
    IDEA: call and response. Right half is yours, left half is the band answering what it heard
    PICTURE: dotted ring split down the middle; your solid shapes, the band's chalk outlines answering
-   COLOUR and TYPE: chalk black, yellow #e8dd4c, sky #86cdf2, lime #c9f25c, lavender #b3adf2 / Space Mono
-   LAYOUT: full-screen stage; free mono words in the margins, voices bottom-right */
-:root{color-scheme:dark;--bg:#141414;--chalk:#e9e6dc;--yel:#e8dd4c;--sky:#86cdf2;--lime:#c9f25c;--lav:#b3adf2}
+   COLOUR and TYPE: chalk black; keys #f0e800, guitar #95ed00, horn #0097ff; full band #f3350a / Space Mono
+   LAYOUT: the stage sits dead centre; voices orbit its right edge; CLEAR and HOW TO JAM? top right */
+:root{color-scheme:dark;--bg:#141414;--chalk:#e9e6dc;--sky:#86cdf2}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
 body{color:var(--chalk);font:14px/1.4 "Space Mono",ui-monospace,monospace}
 .stage{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:none}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
-.dock{cursor:auto;position:absolute;right:clamp(12px,3vw,40px);bottom:clamp(14px,2.6vw,32px);display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:min(560px,70vw)}
-
-
-.voices{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 6px}
-.voices button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid transparent;border-radius:2px;background:transparent;color:#8d8a82;font:700 13px/1 "Space Mono",monospace;letter-spacing:.12em;cursor:pointer}
-.voices button svg{width:26px;height:22px;opacity:.55}
+.voices{position:absolute;inset:0;pointer-events:none}
+.voices button{position:absolute;transform:translateY(-50%);pointer-events:auto;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;border:1px solid transparent;border-radius:2px;background:transparent;color:#8d8a82;font:400 16px/1 "Space Mono",monospace;letter-spacing:.12em;white-space:nowrap;cursor:pointer}
+.voices button svg{width:30px;height:26px;opacity:.55}
 .voices button[aria-pressed=true]{color:var(--c);border-color:var(--c)}
 .voices button[aria-pressed=true] svg{opacity:1}
 .voices button:hover{color:var(--chalk)}
-.voices button:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
-.voices .clr{color:#5f5d58}
-@media(max-width:640px){.dock{left:12px;right:12px;max-width:none}.voices button{padding:0 8px;letter-spacing:.06em;font-size:12px}.voices button svg{width:20px}.stage{cursor:default}}
+.voices button:focus-visible{outline:2px solid var(--chalk);outline-offset:2px}
+.top{position:absolute;top:clamp(12px,2.4vw,28px);right:clamp(12px,3vw,48px);display:flex;gap:clamp(16px,4vw,56px);cursor:auto}
+.top button{min-height:44px;padding:0 4px;border:0;background:none;color:#8d8a82;font:400 12px/1 "Space Mono",monospace;letter-spacing:.14em;cursor:pointer}
+.top button:hover{color:var(--chalk)}
+.top button:focus-visible{outline:2px solid var(--chalk);outline-offset:2px}
+.tutoring .top{visibility:hidden}
+@media(max-width:640px){.voices button{min-height:44px;padding:0 8px;gap:8px;letter-spacing:.06em;font-size:12px}.voices button svg{width:20px}.stage{cursor:default}}
 .tut{position:fixed;inset:0;z-index:20;cursor:default;transition:opacity .5s}
 .tut.off{opacity:0;pointer-events:none}
 .tut canvas{position:absolute;inset:0;width:100%;height:100%}
-.cap{position:absolute;transform:translateX(-50%);text-align:center;pointer-events:none;font:400 clamp(13px,1.4vw,16px)/1.5 "Space Mono",monospace;letter-spacing:.08em;color:#e9e6dc;white-space:nowrap}
-.cap i{font-style:normal;color:#86cdf2;margin-right:.6em}
-.play{position:absolute;transform:translate(-50%,-50%);width:clamp(92px,9vw,120px);height:clamp(92px,9vw,120px);border-radius:50%;border:0;background:#86cdf2;color:#141414;font:400 17px "Space Mono",monospace;letter-spacing:.14em;cursor:pointer;box-shadow:0 0 0 0 rgba(134,205,242,.5);animation:ping 1.8s ease-out infinite}
-.play:focus-visible{outline:3px solid #e8dd4c;outline-offset:4px}
+/* tutorial steps: the current one is filled and fills up like a progress bar */
+.steps{position:absolute;transform:translateX(-50%);display:flex;gap:8px;white-space:nowrap}
+.steps button{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 8px;border:1px solid #3a3935;border-radius:22px;background:#141414;color:#6f6d66;font:400 13px/1 "Space Mono",monospace;letter-spacing:.1em;cursor:pointer;transition:background .25s,color .25s,border-color .25s}
+.steps b{display:grid;place-items:center;width:28px;height:28px;border:1px solid currentColor;border-radius:50%;font-weight:700}
+.steps i{position:absolute;left:0;bottom:0;width:0;height:3px;background:#141414;opacity:.4}
+.steps .done{color:#b5b2a8;border-color:#5f5d58}
+.steps .now{color:#141414;background:var(--sky);border-color:var(--sky)}
+.steps button:focus-visible{outline:2px solid var(--chalk);outline-offset:2px}
+.cap{position:absolute;transform:translateX(-50%);text-align:center;pointer-events:none;font:400 clamp(16px,1.8vw,22px)/1.4 "Space Mono",monospace;letter-spacing:.08em;color:#e9e6dc;white-space:nowrap}
+.play{position:absolute;transform:translate(-50%,-50%);width:clamp(92px,9vw,120px);height:clamp(92px,9vw,120px);border-radius:50%;border:0;background:#86cdf2;color:#141414;font:400 17px "Space Mono",monospace;letter-spacing:.14em;cursor:pointer;box-shadow:0 0 0 0 rgba(134,205,242,.5);animation:ping 1.8s ease-out infinite;transition:background .3s,color .3s}
+.play:disabled{background:#2b2a28;color:#5f5d58;cursor:not-allowed;animation:none}
+.play:disabled::after{content:"STEP 4";display:block;margin-top:4px;font-size:10px;letter-spacing:.12em}
+.play:focus-visible{outline:3px solid #f0e800;outline-offset:4px}
 @keyframes ping{0%{box-shadow:0 0 0 0 rgba(134,205,242,.55)}100%{box-shadow:0 0 0 28px rgba(134,205,242,0)}}
 @media(prefers-reduced-motion:reduce){.play{animation:none}}
+@media(max-width:640px){.steps button{padding:0 6px}.steps button span{display:none}}
 </style>
 </head>
 <body>
 <div class="stage" id="stage">
   <canvas id="cv"></canvas>
-  <div class="dock">
-    <div class="voices" id="voices" role="group" aria-label="Voices"></div>
-  </div>
+  <div class="voices" id="voices" role="group" aria-label="Voices"></div>
+  <div class="top"><button id="clr">CLEAR</button><button id="how">HOW TO JAM?</button></div>
 </div>
-<div class="tut" id="tut" role="dialog" aria-label="How to play">
+<div class="tut" id="tut" role="dialog" aria-label="How to jam">
   <canvas id="tc"></canvas>
+  <div class="steps" id="steps" aria-label="Tutorial steps"></div>
   <div class="cap" id="cap" aria-live="polite"></div>
-  <button class="play" id="play" autofocus>PLAY</button>
+  <button class="play" id="play" disabled>PLAY</button>
 </div>
 
 <script>
 {
 const V=[
-  {id:'keys',name:'KEYS',color:'#e9e6dc',base:48},
-  {id:'guitar',name:'GUITAR',color:'#c9f25c',base:55},
-  {id:'horn',name:'HORN',color:'#b3adf2',base:60}
+  {id:'keys',name:'KEYS',color:'#f0e800',base:48},
+  {id:'guitar',name:'GUITAR',color:'#95ed00',base:55},
+  {id:'horn',name:'HORN',color:'#0097ff',base:60}
 ];
+const FULL='#f3350a'; // every voice is on the stage: the whole band turns this tone
 const BACK={drum:'#e8dd4c',bass:'#86cdf2'};
 const BY=Object.fromEntries(V.map(v=>[v.id,v]));
 const SLOTS=64,HALF=32,NB=12,PENT=[0,2,4,7,9];
@@ -101,7 +112,7 @@ function svg(v){
   return `<svg viewBox="-25 -21 50 42" aria-hidden="true">${b}</svg>`;
 }
 let voice='horn';
-$('voices').innerHTML=V.map((v,k)=>`<button data-id="${v.id}" style="--c:${v.color}" aria-pressed="${v.id===voice}" aria-label="${v.name}, key ${k+1}">${svg(v)}${v.name}</button>`).join('')+`<button class="clr" id="clr">CLEAR</button>`;
+$('voices').innerHTML=V.map((v,k)=>`<button data-id="${v.id}" style="--c:${v.color}" aria-pressed="${v.id===voice}" aria-label="${v.name}, key ${k+1}">${svg(v)}${v.name}</button>`).join('');
 function pick(id){voice=id;document.querySelectorAll('.voices [data-id]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))}
 $('voices').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){pick(b.dataset.id);ensure()}});
 $('clr').onclick=()=>{mine.length=0;resp=[];burst(cX+R*.5,cY,'#e9e6dc',24)};
@@ -213,11 +224,11 @@ function sched(){
     events.push({t:t0,fn:()=>{cur={slot:st,t:t0};if(sl%8===0&&!still)bgRipples.push({r:R+30,l:1})}});
     backing(sl,t);
     if(sl<HALF){
-      mine.forEach(n=>{if(n.slot===sl){voiceNote(n.id,userPitch(n),t,{vel:velOf(sl),dur:legato(mine,n,sd,HALF),pan:.35});events.push({t,fn:()=>{n.p=1;rings.push({x:n,l:1});tintTo(BY[n.id].color,.75)}})}});
+      mine.forEach(n=>{if(n.slot===sl){voiceNote(n.id,userPitch(n),t,{vel:velOf(sl),dur:legato(mine,n,sd,HALF),pan:.35});events.push({t,fn:()=>{n.p=1;rings.push({x:n,l:1});tintTo(colOf(n.id),.75)}})}});
       if(!mine.length)PROMPT.forEach(([ps,pb])=>{if(ps===sl){voiceNote('horn',pitchOf('horn',pb),t,{vel:.45,pan:-.3});events.push({t,fn:()=>{promptP[ps]=1}})}});
     }
     if(sl===HALF){const r=pending=answer(lp);events.push({t:t0,fn:()=>{resp=r;listen=1}})}
-    if(sl>=HALF)pending.forEach(n=>{if(n.slot===sl){voiceNote(n.id,n.m,t,{vel:velOf(sl)*(n.land?1:.9),dur:n.land?1.4:legato(pending,n,sd,SLOTS),pan:-.35});events.push({t,fn:()=>{n.p=1;n.fresh=false;rings.push({x:n,l:1});tintTo(BY[n.id].color,.25)}})}});
+    if(sl>=HALF)pending.forEach(n=>{if(n.slot===sl){voiceNote(n.id,n.m,t,{vel:velOf(sl)*(n.land?1:.9),dur:n.land?1.4:legato(pending,n,sd,SLOTS),pan:-.35});events.push({t,fn:()=>{n.p=1;n.fresh=false;rings.push({x:n,l:1});tintTo(colOf(n.id),.25)}})}});
     nextT+=sd;slot++;
   }
 }
@@ -228,18 +239,34 @@ let W=0,H=0,cX=0,cY=0,R=0,r0=0,grain=null,motes=[],bgPulse=0,yourFlash=0,overBan
 const tint={r:60,g:110,b:130,a:0,x:.5};
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function tintTo(col,side,w=1){const [r,g,b]=hex(col);tint.r=r;tint.g=g;tint.b=b;tint.a=Math.max(tint.a,w);tint.x=side}
+/* full band: once keys, guitar and horn are all on your side, everything eases into FULL */
+let fullK=0,wasFull=false;
+const isFull=()=>V.every(v=>mine.some(n=>n.id===v.id));
+const mixHex=(a,b,k)=>'#'+hex(a).map((v,i)=>Math.round(v+(hex(b)[i]-v)*k).toString(16).padStart(2,'0')).join('');
+const colOf=id=>fullK>.002?mixHex(BY[id].color,FULL,fullK):BY[id].color;
 const bgRipples=[],still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* voices orbit the right edge of the ring (a row along the bottom on phones) */
+function placeVoices(){
+  const bs=[...document.querySelectorAll('.voices [data-id]')];
+  if(W<640){const gap=6,tot=bs.reduce((s,b)=>s+b.offsetWidth,0)+gap*(bs.length-1);let x=(W-tot)/2;
+    bs.forEach(b=>{b.style.left=x+'px';b.style.top=(H-36)+'px';x+=b.offsetWidth+gap});return}
+  const rr=R+110;
+  [-40,0,40].forEach((deg,i)=>{const a=deg*Math.PI/180,b=bs[i];
+    b.style.left=Math.min(W-b.offsetWidth-16,cX+Math.cos(a)*rr)+'px';b.style.top=(cY+Math.sin(a)*rr)+'px'});
+}
 function fit(){
   const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
   cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);
-  const mob=W<640;cX=mob?W/2:W*.46;cY=mob?H*.42:H*.46;
-  R=Math.min(mob?W*.4:W*.28,mob?H*.27:H*.33);r0=R*.24;
+  const mob=W<640;cX=W/2;cY=mob?H*.42:H/2;
+  R=Math.min(mob?W*.4:W*.3,mob?H*.27:H*.33);r0=R*.24;
+  placeVoices();
   motes=Array.from({length:mob?40:80},()=>({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*1.2,s:.08+Math.random()*.25,ph:Math.random()*6.28}));
   const g=document.createElement('canvas');g.width=g.height=180;const gx=g.getContext('2d'),img=gx.createImageData(180,180);
   for(let i=0;i<img.data.length;i+=4){const v=Math.random()*255;img.data[i]=img.data[i+1]=img.data[i+2]=v;img.data[i+3]=Math.random()<.5?22:0}
   gx.putImageData(img,0,0);grain=c.createPattern(g,'repeat');
 }
 addEventListener('resize',fit);fit();
+document.fonts.ready.then(placeVoices);
 const angOf=s=>s/SLOTS*Math.PI*2-Math.PI/2;
 const radOf=b=>r0+b/(NB-1)*(R-r0);
 const pos=(s,b)=>[cX+Math.cos(angOf(s))*radOf(b),cY+Math.sin(angOf(s))*radOf(b)];
@@ -268,7 +295,7 @@ stage.addEventListener('pointerup',e=>{
   if(cell){
     const k=mine.findIndex(n=>n.id===voice&&n.slot===cell.slot&&n.band===cell.band),[x,y]=pos(cell.slot,cell.band);
     if(k>=0){mine.splice(k,1);burst(x,y,'#6b6962',8)}
-    else{mine.push({id:voice,slot:cell.slot,band:cell.band,p:1});burst(x,y,BY[voice].color,14)}
+    else{mine.push({id:voice,slot:cell.slot,band:cell.band,p:1});burst(x,y,colOf(voice),14)}
   }
   else if(e.clientX<cX&&Math.hypot(e.clientX-cX,e.clientY-cY)<R*1.15){yourFlash=1;burst(e.clientX,e.clientY,'#5f5d58',6)}
   if(e.pointerType!=='mouse'){hover=null;lastKey='';mx=my=-99;overBand=false}
@@ -280,25 +307,24 @@ const dust=[],rings=[],hits=[];
 function burst(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=.6+Math.random()*2.4;dust.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1,col})}}
 
 /* ---------- draw ---------- */
-const WORDS=[['MAKE',212],['IT',244],['UP',282],['AS',318],['YOU',356],['GO',32]]; // reads clockwise: MAKE IT UP AS YOU GO
 function frame(){
   const now=ac?ac.currentTime:0;
   if(ac)while(events.length&&events[0].t<=now)events.shift().fn();
   const T=still?0:performance.now()/1000,M=Math.max(W,H);
+  // full band: ease into the FULL tone, with a burst the moment the last voice joins
+  const full=isFull();fullK+=((full?1:0)-fullK)*(still?1:.05);
+  if(full&&!wasFull){burst(cX,cY,FULL,40);tintTo(FULL,.5)}wasFull=full;
+  const fr=hex(FULL),bandRGB=k=>fullK>.002?`${fr[0]},${fr[1]},${fr[2]}`:k;
   c.fillStyle='#141414';c.fillRect(0,0,W,H);
-  // drifting chalk smudges that breathe with the kick
+  // a soft glow in the colour of whoever just played
   bgPulse*=.9;tint.a*=.975;
-  const mix=(a,b,k)=>a+(b-a)*k|0,k=Math.min(1,tint.a*.7);
   const glow=c.createRadialGradient(W*tint.x,cY,10,W*tint.x,cY,M*.7);
   glow.addColorStop(0,`rgba(${tint.r},${tint.g},${tint.b},${.1*tint.a})`);glow.addColorStop(1,`rgba(${tint.r},${tint.g},${tint.b},0)`);
   c.fillStyle=glow;c.fillRect(0,0,W,H);
-  c.fillStyle=`rgba(${mix(60,tint.r,k)},${mix(110,tint.g,k)},${mix(130,tint.b,k)},${.15+bgPulse*.05+tint.a*.05})`;
-  c.beginPath();c.arc(W*.12+Math.sin(T*.07)*W*.05,H*.06+Math.cos(T*.05)*H*.06,M*(.16+.008*Math.sin(T*.4)+bgPulse*.012),0,7);c.fill();
-  c.beginPath();c.arc(W*.93+Math.cos(T*.06)*W*.04,H*.9+Math.sin(T*.08)*H*.05,M*(.14+.008*Math.cos(T*.35)+bgPulse*.012),0,7);c.fill();
-  c.fillStyle='rgba(120,110,170,.07)';c.beginPath();c.arc(W*(.62+.12*Math.sin(T*.03)),H*(.1+.08*Math.cos(T*.04)),M*.1,0,7);c.fill();
+  if(fullK>.002){c.fillStyle=`rgba(${bandRGB()},${fullK*(.04+bgPulse*.08)})`;c.beginPath();c.arc(cX,cY,R+34,0,7);c.fill()}
   // one slow ripple per bar, crossing the whole board
   for(let i=bgRipples.length-1;i>=0;i--){const g=bgRipples[i];g.r+=2.4;g.l=1-g.r/M;if(g.l<=0){bgRipples.splice(i,1);continue}
-    c.strokeStyle=`rgba(233,230,220,${.05*g.l})`;c.lineWidth=1;c.beginPath();c.arc(cX,cY,g.r,0,7);c.stroke()}
+    c.strokeStyle=`rgba(${bandRGB('233,230,220')},${(.05+fullK*.15)*g.l})`;c.lineWidth=1;c.beginPath();c.arc(cX,cY,g.r,0,7);c.stroke()}
   // floating chalk dust
   c.fillStyle='rgba(233,230,220,.22)';
   motes.forEach(m=>{if(!still){m.y-=m.s;m.x+=Math.sin(T*.6+m.ph)*.15;if(m.y<-4){m.y=H+4;m.x=Math.random()*W}}c.fillRect(m.x,m.y,m.r,m.r)});
@@ -313,7 +339,7 @@ function frame(){
   yourFlash*=.93;const onYou=!!hover;
   c.fillStyle=`rgba(233,230,220,${onYou?.05:.03})`;c.beginPath();c.moveTo(cX,cY);c.arc(cX,cY,R+34,-Math.PI/2,Math.PI/2);c.closePath();c.fill();
   const side=running&&(cur.slot%SLOTS)>=HALF?Math.PI:0;arcRot+=(side-arcRot)*(still?1:.08);
-  c.strokeStyle=`rgba(233,230,220,${.35+(onYou&&side===0?.25:0)+yourFlash*.6})`;c.lineWidth=1.8+yourFlash*2;
+  c.strokeStyle=fullK>.5?`rgba(${bandRGB()},${.6+bgPulse*.4})`:`rgba(233,230,220,${.35+(onYou&&side===0?.25:0)+yourFlash*.6})`;c.lineWidth=1.8+yourFlash*2+fullK*bgPulse*2;
   c.beginPath();c.arc(cX,cY,R+36,-Math.PI/2+arcRot,Math.PI/2+arcRot);c.stroke();
 
   // level only feeds the outer ring now
@@ -329,7 +355,7 @@ function frame(){
 
   // hover guide
   if(hover){
-    const a=angOf(hover.slot),col=BY[voice].color;
+    const a=angOf(hover.slot),col=colOf(voice);
     c.strokeStyle=col;c.globalAlpha=.25;c.setLineDash([2,5]);
     c.beginPath();c.moveTo(cX+Math.cos(a)*r0*.6,cY+Math.sin(a)*r0*.6);c.lineTo(cX+Math.cos(a)*R*1.08,cY+Math.sin(a)*R*1.08);c.stroke();
     c.beginPath();c.arc(cX,cY,radOf(bandFor(voice,userPitch({id:voice,slot:hover.slot,band:hover.band}))),-Math.PI/2,Math.PI/2);c.stroke();c.setLineDash([]);c.globalAlpha=1;
@@ -338,13 +364,14 @@ function frame(){
   for(let i=0;i<SLOTS;i++){
     const v=an?fbuf[4+Math.floor(Math.abs(((i+SLOTS/4)%SLOTS)-SLOTS/2)/(SLOTS/2)*60)]/255:0,lift=v*v*R*.05;
     const a=angOf(i),x=cX+Math.cos(a)*(R+18+lift),y=cY+Math.sin(a)*(R+18+lift),edge=i===0||i===HALF,bar=i%8===0;
-    c.fillStyle=edge?'#e9e6dc':`rgba(${61+v*90|0},${60+v*88|0},${57+v*80|0},1)`;c.beginPath();c.arc(x,y,(edge?7:bar?5:3)+v*1.6,0,7);c.fill();
+    const dot=`rgba(${61+v*90|0},${60+v*88|0},${57+v*80|0},1)`;
+    c.fillStyle=edge?'#e9e6dc':fullK>.002?mixHex('#3d3c39',FULL,Math.min(1,fullK*(.35+v))):dot;c.beginPath();c.arc(x,y,(edge?7:bar?5:3)+v*1.6+fullK*v*2,0,7);c.fill();
   }
   for(let i=hits.length-1;i>=0;i--){
     const h=hits[i];h.l-=.04;if(h.l<=0){hits.splice(i,1);continue}
     const a=angOf(h.slot);c.globalAlpha=h.l;
-    if(h.k==='bass'){c.strokeStyle=BACK.bass;c.lineWidth=4;c.beginPath();c.arc(cX,cY,r0*.82,a-.07,a+.07);c.stroke()}
-    else{const x=cX+Math.cos(a)*(R+18),y=cY+Math.sin(a)*(R+18);c.fillStyle=BACK.drum;c.beginPath();
+    if(h.k==='bass'){c.strokeStyle=fullK>.5?FULL:BACK.bass;c.lineWidth=4;c.beginPath();c.arc(cX,cY,r0*.82,a-.07,a+.07);c.stroke()}
+    else{const x=cX+Math.cos(a)*(R+18),y=cY+Math.sin(a)*(R+18);c.fillStyle=fullK>.5?FULL:BACK.drum;c.beginPath();
       if(h.k==='kick')c.arc(x,y,6+4*h.l,0,7);else c.rect(x-4,y-4,8,8);c.fill()}
     c.globalAlpha=1;
   }
@@ -359,24 +386,26 @@ function frame(){
 
   // rings when notes speak
   for(let i=rings.length-1;i>=0;i--){const g=rings[i];g.l-=.03;if(g.l<=0){rings.splice(i,1);continue}
-    const [x,y]=pos(g.x.slot,dispBand(g.x));c.strokeStyle=BY[g.x.id].color;c.globalAlpha=g.l*.6;c.lineWidth=1.2;
-    c.beginPath();c.arc(x,y,10+(1-g.l)*34,0,7);c.stroke();c.globalAlpha=1}
+    const [x,y]=pos(g.x.slot,dispBand(g.x));c.strokeStyle=colOf(g.x.id);c.globalAlpha=g.l*.6;c.lineWidth=1.2+fullK;
+    c.beginPath();c.arc(x,y,10+(1-g.l)*(34+fullK*20),0,7);c.stroke();c.globalAlpha=1}
   // the band's opening question (only while your half is empty)
   if(!mine.length&&running)PROMPT.forEach(([s,b])=>{const [x,y]=pos(s,b),p=promptP[s]||0;promptP[s]=p*.9;
-    c.globalAlpha=.35+p*.5;shape(GEO.horn,x,y,.55*(1+p*.4),angOf(s)+Math.PI/2,'#b3adf2',true,true);c.globalAlpha=1});
+    c.globalAlpha=.35+p*.5;shape(GEO.horn,x,y,.55*(1+p*.4),angOf(s)+Math.PI/2,BY.horn.color,true,true);c.globalAlpha=1});
+  // full band: every shape bounces with the kick
+  const kickUp=1+fullK*bgPulse*.3;
   // band's answer: chalk outlines on the left
   for(const n of resp){
     const [x,y]=pos(n.slot,n.band);
-    c.globalAlpha=n.fresh?.28:1;shape(GEO[n.id],x,y,.62*(1+n.p*.55),angOf(n.slot)+Math.PI/2,BY[n.id].color,true);c.globalAlpha=1;n.p*=.9;
+    c.globalAlpha=n.fresh?.28:1;shape(GEO[n.id],x,y,.62*(1+n.p*.55)*kickUp,angOf(n.slot)+Math.PI/2,colOf(n.id),true);c.globalAlpha=1;n.p*=.9;
   }
   // your call: solid on the right
   for(const n of mine){
     const [x,y]=pos(n.slot,dispBand(n));
-    shape(GEO[n.id],x,y,.62*(1+n.p*.55),angOf(n.slot)+Math.PI/2,BY[n.id].color,false);n.p*=.9;
+    shape(GEO[n.id],x,y,.62*(1+n.p*.55)*kickUp,angOf(n.slot)+Math.PI/2,colOf(n.id),false);n.p*=.9;
   }
   // hover ghost
   if(hover){
-    const m=userPitch({id:voice,slot:hover.slot,band:hover.band}),[x,y]=pos(hover.slot,bandFor(voice,m)),col=BY[voice].color;
+    const m=userPitch({id:voice,slot:hover.slot,band:hover.band}),[x,y]=pos(hover.slot,bandFor(voice,m)),col=colOf(voice);
     c.globalAlpha=.9;shape(GEO[voice],x,y,.7,angOf(hover.slot)+Math.PI/2,col,true);c.globalAlpha=1;
     c.fillStyle=col;c.font='700 12px "Space Mono",monospace';c.textAlign='left';c.fillText(NAMES[m%12]+Math.floor(m/12-1),x+16,y-12);
   }
@@ -385,43 +414,38 @@ function frame(){
   c.fillStyle='#e9e6dc';c.fillText('YOUR SIDE →',cX+R*.5,cY+R+56);
   c.fillStyle='#8d8a82';c.fillText('← BAND\'S SIDE · '+mode,cX-R*.5,cY+R+56);
   if(overBand&&mx>0){c.fillStyle='#8d8a82';c.font='700 11px "Space Mono",monospace';c.textAlign='left';c.fillText('BAND IS PLAYING HERE',mx+12,my-10);c.fillText('YOUR SIDE IS ON THE RIGHT →',mx+12,my+6)}
-  // scattered words
-  c.fillStyle='#e8dd4c';c.font='700 13px "Space Mono",monospace';
-  WORDS.forEach(([w,deg])=>{const a=deg*Math.PI/180,rr=R+60+(w.length%2)*18;c.fillText(w,Math.min(W-30,Math.max(30,cX+Math.cos(a)*rr)),cY+Math.sin(a)*rr)});
-  // LISTEN, RESPOND, AND PLAY! — big, loose, sky blue, fitted into the margins so they never touch the circle
-  {const mob=W<640,ring=R+104;
-   const L=mob?[['LISTEN,','l',.055,32,-4],['RESPOND,','r',.06,28,4],['AND','l',.12,22,6],['PLAY!','r',.12,34,-6]]
-              :[['LISTEN,','l',.17,64,-5],['RESPOND,','r',.13,52,4],['AND','r',.27,34,8],['PLAY!','r',.42,78,-6]];
-   c.fillStyle='rgba(134,205,242,.92)';c.textAlign='left';c.textBaseline='alphabetic';
-   L.forEach(([w,side,y,sz,rot],i)=>{
-     let l,r;
-     if(mob){l=side==='l'?16:W/2+8;r=side==='l'?W/2-8:W-16}
-     else{l=side==='l'?24:cX+ring;r=side==='l'?cX-ring:W-24}
-     const fam='"JamPenelope","Space Mono",monospace';
-     c.font=`700 ${sz}px ${fam}`;let tw=c.measureText(w).width,size=sz;
-     if(tw>(r-l)*.92){size=sz*(r-l)*.92/tw;c.font=`700 ${size}px ${fam}`;tw=c.measureText(w).width}
-     const x=side==='l'?l+Math.max(0,(r-l-tw)*.15):r-tw-Math.max(0,(r-l-tw)*.2);
-     c.save();c.translate(x+Math.sin(T*.4+i)*3,H*y+size*.4+Math.cos(T*.3+i*2)*3);c.rotate(rot*Math.PI/180);c.fillText(w,0,0);c.restore()})}
   for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.x+=d.vx;d.y+=d.vy;d.vx*=.94;d.vy*=.94;d.l-=.025;if(d.l<=0){dust.splice(i,1);continue}
     c.globalAlpha=d.l;c.fillStyle=d.col;c.fillRect(d.x,d.y,2,2);c.globalAlpha=1}
-  if(mx>0){c.strokeStyle=hover?BY[voice].color:'#5f5d58';c.lineWidth=1.2;c.beginPath();c.arc(mx,my,overBand?7:5,0,7);c.stroke();if(overBand){c.beginPath();c.moveTo(mx-5,my+5);c.lineTo(mx+5,my-5);c.stroke()}}
+  if(mx>0){c.strokeStyle=hover?colOf(voice):'#5f5d58';c.lineWidth=1.2;c.beginPath();c.arc(mx,my,overBand?7:5,0,7);c.stroke();if(overBand){c.beginPath();c.moveTo(mx-5,my+5);c.lineTo(mx+5,my-5);c.stroke()}}
   c.fillStyle=grain;c.fillRect(0,0,W,H);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-/* ---------- first-visit tutorial ---------- */
-const tut=$('tut'),tc=$('tc'),tx=tc.getContext('2d'),cap=$('cap'),play=$('play');
-let tutOn=true,tut0=performance.now();
+/* ---------- tutorial: on arrival and from HOW TO JAM? ----------
+   four steps play on a loop by themselves; PLAY only wakes up during step 4 */
+const tut=$('tut'),tc=$('tc'),tx=tc.getContext('2d'),cap=$('cap'),play=$('play'),stepsEl=$('steps');
+const STEPS=[[0,'PICK','PICK AN INSTRUMENT'],[1.8,'HOVER','HOVER THE RIGHT HALF TO HEAR IT'],[3.6,'CLICK','CLICK TO KEEP THE NOTE'],[4.9,'LISTEN & PLAY','THE BAND ANSWERS ON THE LEFT · PRESS PLAY']];
+const LOOP=9; // seconds per pass; step 4 runs from 4.9 to the end
+stepsEl.innerHTML=STEPS.map((s,k)=>`<button data-k="${k}" aria-label="Step ${k+1}: ${s[2]}"><b>${k+1}</b><span>${s[1]}</span><i></i></button>`).join('');
+let tutOn=true,tut0=performance.now(),stepNow=-1;
 function tfit(){const d=Math.min(2,devicePixelRatio||1);tc.width=W*d;tc.height=H*d;tx.setTransform(d,0,0,d,0,0);
-  play.style.left=cX+'px';play.style.top=cY+'px';cap.style.left=cX+'px';cap.style.top=Math.max(12,cY-R-110)+'px'}
+  const top=Math.max(16,cY-R-150);
+  play.style.left=cX+'px';play.style.top=cY+'px';stepsEl.style.left=cX+'px';stepsEl.style.top=top+'px';cap.style.left=cX+'px';cap.style.top=(top+60)+'px'}
 addEventListener('resize',tfit);tfit();
+stepsEl.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)tut0=performance.now()-STEPS[+b.dataset.k][0]*1000});
 const ease=v=>v<0?0:v>1?1:v*v*(3-2*v),lerp=(a,b,k)=>a+(b-a)*k;
-const STEPS=[[0,'<i>1</i>PICK AN INSTRUMENT'],[1.8,'<i>2</i>HOVER THE RIGHT HALF TO HEAR IT'],[3.6,'<i>3</i>CLICK TO KEEP THE NOTE'],[4.9,'<i>4</i>THE BAND ANSWERS ON THE LEFT'],[6.6,'READY? PRESS PLAY']];
 function hole(fn){tx.save();tx.globalCompositeOperation='destination-out';tx.beginPath();fn();tx.fill();tx.restore()}
 function tutFrame(){
   if(!tutOn)return;
-  const t=((performance.now()-tut0)/1000)%8.2;
+  const t=((performance.now()-tut0)/1000)%LOOP;
+  const k=STEPS.filter(s=>t>=s[0]).length-1;
+  if(k!==stepNow){
+    stepNow=k;cap.textContent=STEPS[k][2];play.disabled=k<3;if(k===3)play.focus({preventScroll:true});
+    [...stepsEl.children].forEach((b,i)=>{b.className=i<k?'done':i===k?'now':'';b.setAttribute('aria-current',i===k?'step':'false')});
+  }
+  const end=k<3?STEPS[k+1][0]:LOOP;
+  stepsEl.children[k].querySelector('i').style.width=Math.min(100,(t-STEPS[k][0])/(end-STEPS[k][0])*100)+'%';
   tx.clearRect(0,0,W,H);tx.fillStyle='rgba(8,8,8,.8)';tx.fillRect(0,0,W,H);
   const btn=document.querySelector('.voices [data-id=horn]').getBoundingClientRect();
   const bx=btn.left+btn.width/2,by=btn.top+btn.height/2;
@@ -430,7 +454,6 @@ function tutFrame(){
   else if(t<4.9)hole(()=>{tx.moveTo(cX,cY);tx.arc(cX,cY,R+40,-Math.PI/2,Math.PI/2)});
   else if(t<6.6)hole(()=>{tx.moveTo(cX,cY);tx.arc(cX,cY,R+40,Math.PI/2,Math.PI*1.5)});
   else hole(()=>tx.arc(cX,cY,R+40,0,7));
-  cap.innerHTML=STEPS.filter(s=>t>=s[0]).pop()[1];
   // ghost cursor path
   const [p1x,p1y]=pos(7,5),[p2x,p2y]=pos(12,8),sx=cX+R*.9,sy=Math.min(H-40,cY+R+40);
   let x,y;
@@ -450,9 +473,12 @@ function tutFrame(){
   requestAnimationFrame(tutFrame);
 }
 requestAnimationFrame(tutFrame);
-function begin(){if(!tutOn)return;tutOn=false;tut.classList.add('off');pick('horn');ensure();setTimeout(()=>tut.remove(),600)}
+document.body.classList.add('tutoring');
+function showTut(){tutOn=true;tut0=performance.now();stepNow=-1;tut.classList.remove('off');document.body.classList.add('tutoring');pick('horn');tfit();requestAnimationFrame(tutFrame)}
+function begin(){if(!tutOn||play.disabled)return;tutOn=false;tut.classList.add('off');document.body.classList.remove('tutoring');pick('horn');ensure()}
 play.addEventListener('click',begin);
-addEventListener('keydown',e=>{if(tutOn&&(e.key==='Enter'||e.key===' ')){e.preventDefault();begin()}});
+$('how').onclick=showTut;
+addEventListener('keydown',e=>{if(tutOn&&!play.disabled&&(e.key==='Enter'||e.key===' ')&&!e.target.closest?.('.steps')){e.preventDefault();begin()}});
 }
 </script>
 </body>
