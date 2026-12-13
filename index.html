@@ -125,14 +125,15 @@ $('clr').onclick=()=>{mine.length=0;resp=[];burst(cX+R*.5,cY,'#e9e6dc',24)};
 addEventListener('keydown',e=>{const k=+e.key;if(k>=1&&k<=3)pick(V[k-1].id)});
 
 /* ---------- audio ---------- */
-let ac=null,master,bandBus,youBus,rev,an,fbuf,noiseBuf,bpm=126,slot=0,nextT=0,running=false;
+let ac=null,master,duck,bandBus,youBus,rev,an,fbuf,noiseBuf,bpm=126,slot=0,nextT=0,running=false;
 const events=[];
 function ensure(){
   if(!ac){
     ac=new (window.AudioContext||window.webkitAudioContext)();
     const comp=ac.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;
     master=ac.createGain();master.gain.value=.85;master.connect(comp);
-    bandBus=ac.createGain();bandBus.gain.value=.55;bandBus.connect(master); // drums, bass, comp, the band's answers
+    duck=ac.createGain();duck.connect(master); // dips while your notes sound (linear ramps only: Safari goes silent on stacked setTargetAtTime)
+    bandBus=ac.createGain();bandBus.gain.value=.55;bandBus.connect(duck); // drums, bass, comp, the band's answers
     youBus=ac.createGain();youBus.gain.value=2.4;youBus.connect(master);   // the notes you place
     an=ac.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.82;fbuf=new Uint8Array(an.frequencyBinCount);
     comp.connect(an);an.connect(ac.destination);
@@ -168,7 +169,7 @@ function bandFor(id,m){let b=0,bd=99;for(let k=0;k<NB;k++){const d=Math.abs(pitc
 const dispBand=n=>n.m!==undefined?n.band:bandFor(n.id,userPitch(n));
 function voiceNote(id,m,t,{vel=1,dur=0,pan=0,bus=null}={}){
   // your notes duck the band for a moment so they always come through the kick and bass
-  if(bus===youBus){const g=bandBus.gain;g.setTargetAtTime(.22,t,.008);g.setTargetAtTime(.55,t+.18,.12)}
+  if(bus===youBus&&duck){const g=duck.gain;g.cancelScheduledValues(t);g.setValueAtTime(1,t);g.linearRampToValueAtTime(.4,t+.015);g.setValueAtTime(.4,t+.16);g.linearRampToValueAtTime(1,t+.4)}
   if(id==='keys'){const d=dur||1.1;tone({m,t,dur:d,vol:.13*vel,pan,bus});tone({type:'sine',m:m+12,t,dur:d*.6,vol:.04*vel,pan,bus})}
   else if(id==='guitar')tone({type:'square',m,t,dur:.32,vol:.17*vel,cut:3400,cutTo:1400,pan,bus});
   else{const d=dur||.55;tone({type:'sawtooth',m,t,dur:d,vol:.14*vel,a:.03,cut:900,cutTo:3000,vib:d>.45?4:0,pan,bus})}
