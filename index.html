@@ -68,22 +68,22 @@ body{color:var(--chalk);font:14px/1.4 "Space Mono",ui-monospace,monospace}
 <script>
 {
 const V=[
-  {id:'keys',name:'KEYS',color:'#f0e800',base:48},
-  {id:'guitar',name:'GUITAR',color:'#95ed00',base:55},
-  {id:'horn',name:'HORN',color:'#0097ff',base:60}
+  {id:'keys',name:'KEYS',color:'#f0e800',base:44},
+  {id:'guitar',name:'GUITAR',color:'#95ed00',base:51},
+  {id:'horn',name:'HORN',color:'#0097ff',base:56}
 ];
 const BACK={drum:'#e8dd4c',bass:'#86cdf2'};
 const BY=Object.fromEntries(V.map(v=>[v.id,v]));
 const SLOTS=64,HALF=32,NB=12,PENT=[0,2,4,7,9];
-/* 8-bar A-minor groove. Your half: Am9 D9 Fmaj7#11 E7#9 / the band's half: Dm9 G13 Cmaj9 E7#9 (turns back to Am).
+/* 8-bar loop in A♭. Your half: A♭maj9 Fm9 D♭maj7#11 E♭13 / the band's half: D♭maj9 C7#9 Fm9 E♭13 (home to A♭).
    ROOTS = bass root, BASS = per-bar bassline [eighth, semitones above root], CH = chord tones your notes snap to on
    strong beats, PROG = comp voicing, COMP = stab slots per bar. Bars 4 and 8 end with a walk-up into the next root */
-const ROOTS=[33,38,29,28,38,31,36,28];
-const BASS=[[[0,0],[2,12],[3,10],[5,7],[6,10],[7,12]],[[0,0],[1,0],[3,7],[4,12],[6,10]],[[0,0],[3,7],[4,11],[6,12],[7,6]],[[0,0],[2,7],[3,10]],
-            [[0,0],[2,3],[3,5],[5,7],[6,10]],[[0,0],[3,7],[4,10],[6,12],[7,10]],[[0,0],[2,4],[3,7],[5,11],[6,12]],[[0,0],[2,7],[3,10]]];
-const PROG=[[52,55,59,60],[54,57,60,64],[53,57,59,64],[52,56,62,67],[53,57,60,64],[53,59,64,67],[52,55,59,62],[52,56,62,67]];
+const ROOTS=[32,29,37,39,37,36,29,39];
+const BASS=[[[0,0],[2,4],[3,7],[5,11],[6,12]],[[0,0],[2,12],[3,10],[5,7],[6,10],[7,12]],[[0,0],[3,7],[4,11],[6,12],[7,6]],[[0,0],[2,7],[3,10]],
+            [[0,0],[2,4],[3,7],[5,11],[6,12]],[[0,0],[3,7],[4,10],[6,12],[7,10]],[[0,0],[2,3],[3,5],[5,7],[6,10]],[[0,0],[2,7],[3,10]]];
+const PROG=[[48,51,55,58],[51,55,56,60],[53,55,56,60],[49,53,55,60],[53,56,60,63],[52,55,58,63],[51,55,56,60],[49,53,55,60]];
 const COMP=[[0,3,6],[2,5],[0,3,7],[1,3,4,6],[0,3,6],[2,5,7],[0,3,6],[1,4,6]];
-const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NAMES=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const MODES=['ECHO','ANSWER','FILL'];
 const OTHER={keys:['guitar','horn'],guitar:['horn','keys'],horn:['guitar','keys']};
 const $=id=>document.getElementById(id);
@@ -125,7 +125,7 @@ $('clr').onclick=()=>{mine.length=0;resp=[];burst(cX+R*.5,cY,'#e9e6dc',24)};
 addEventListener('keydown',e=>{const k=+e.key;if(k>=1&&k<=3)pick(V[k-1].id)});
 
 /* ---------- audio ---------- */
-let ac=null,master,duck,bandBus,youBus,rev,an,fbuf,noiseBuf,bpm=126,slot=0,nextT=0,running=false;
+let ac=null,master,duck,bandBus,youBus,answerBus,rev,an,fbuf,noiseBuf,bpm=126,slot=0,nextT=0,running=false;
 const events=[];
 function ensure(){
   if(!ac){
@@ -133,8 +133,9 @@ function ensure(){
     const comp=ac.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;
     master=ac.createGain();master.gain.value=.85;master.connect(comp);
     duck=ac.createGain();duck.connect(master); // dips while your notes sound (linear ramps only: Safari goes silent on stacked setTargetAtTime)
-    bandBus=ac.createGain();bandBus.gain.value=.55;bandBus.connect(duck); // drums, bass, comp, the band's answers
-    youBus=ac.createGain();youBus.gain.value=2.4;youBus.connect(master);   // the notes you place
+    bandBus=ac.createGain();bandBus.gain.value=.55;bandBus.connect(duck); // drums, bass, comp
+    youBus=ac.createGain();youBus.gain.value=2.4;youBus.connect(master);
+    answerBus=ac.createGain();answerBus.gain.value=2.4;answerBus.connect(master); // the band's answer on the left, as loud as you   // the notes you place
     an=ac.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.82;fbuf=new Uint8Array(an.frequencyBinCount);
     comp.connect(an);an.connect(ac.destination);
     rev=ac.createConvolver();const len=ac.sampleRate*2.4,b=ac.createBuffer(2,len,ac.sampleRate);
@@ -161,7 +162,7 @@ function noise(t,{hp=0,bp=0,dur=.1,vol=.3}){
 }
 function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.36);o.connect(g);g.connect(out());o.start(t);o.stop(t+.4)}
 function pitchOf(id,band){return BY[id].base+12*Math.floor(band/5)+PENT[band%5]}
-const CH=[[9,0,4,7,11],[2,6,9,0,4],[5,9,0,4,11],[4,8,11,2,7],[2,5,9,0,4],[7,11,2,5,4],[0,4,7,11,2],[4,8,11,2,7]];
+const CH=[[8,0,3,7,10],[5,8,0,3,7],[1,5,8,0,7],[3,7,10,1,0],[1,5,8,0,3],[0,4,7,10,3],[5,8,0,3,7],[3,7,10,1,0]];
 const barOf=sl=>Math.floor(sl/8)%8,strong=sl=>sl%4===0,velOf=sl=>sl%8===0?1:sl%2===0?.8:.6;
 function snap(m,bar){const pcs=CH[bar];let best=m,bd=99;for(let d=-6;d<=6;d++){const pc=((m+d)%12+12)%12;if(pcs.includes(pc)&&Math.abs(d)<bd){bd=Math.abs(d);best=m+d}}return best}
 function userPitch(n){const m=pitchOf(n.id,n.band);return strong(n.slot)?snap(m,barOf(n.slot)):m}
@@ -238,10 +239,10 @@ function sched(){
     backing(sl,t);
     if(sl<HALF){
       mine.forEach(n=>{if(n.slot===sl){voiceNote(n.id,userPitch(n),t,{vel:velOf(sl),dur:legato(mine,n,sd,HALF),pan:.35,bus:youBus});events.push({t,fn:()=>{n.p=1;rings.push({x:n,l:1});tintTo(colOf(n.id),.75)}})}});
-      if(!mine.length)PROMPT.forEach(([ps,pb])=>{if(ps===sl){voiceNote('horn',pitchOf('horn',pb),t,{vel:.45,pan:-.3});events.push({t,fn:()=>{promptP[ps]=1}})}});
+      if(!mine.length)PROMPT.forEach(([ps,pb])=>{if(ps===sl){voiceNote('horn',pitchOf('horn',pb),t,{vel:.45,pan:-.3,bus:answerBus});events.push({t,fn:()=>{promptP[ps]=1}})}});
     }
     if(sl===HALF){const r=pending=answer(lp);events.push({t:t0,fn:()=>{resp=r;listen=1}})}
-    if(sl>=HALF)pending.forEach(n=>{if(n.slot===sl){voiceNote(n.id,n.m,t,{vel:velOf(sl)*(n.land?1:.9),dur:n.land?1.4:legato(pending,n,sd,SLOTS),pan:-.35});events.push({t,fn:()=>{n.p=1;n.fresh=false;rings.push({x:n,l:1});tintTo(colOf(n.id),.25)}})}});
+    if(sl>=HALF)pending.forEach(n=>{if(n.slot===sl){voiceNote(n.id,n.m,t,{vel:velOf(sl)*(n.land?1:.9),dur:n.land?1.4:legato(pending,n,sd,SLOTS),pan:-.35,bus:answerBus});events.push({t,fn:()=>{n.p=1;n.fresh=false;rings.push({x:n,l:1});tintTo(colOf(n.id),.25)}})}});
     nextT+=sd;slot++;
   }
 }
