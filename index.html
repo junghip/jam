@@ -133,7 +133,7 @@ function ensure(){
     const comp=ac.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;
     master=ac.createGain();master.gain.value=.85;master.connect(comp);
     bandBus=ac.createGain();bandBus.gain.value=.55;bandBus.connect(master); // drums, bass, comp, the band's answers
-    youBus=ac.createGain();youBus.gain.value=1.6;youBus.connect(master);   // the notes you place
+    youBus=ac.createGain();youBus.gain.value=2.4;youBus.connect(master);   // the notes you place
     an=ac.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.82;fbuf=new Uint8Array(an.frequencyBinCount);
     comp.connect(an);an.connect(ac.destination);
     rev=ac.createConvolver();const len=ac.sampleRate*2.4,b=ac.createBuffer(2,len,ac.sampleRate);
@@ -167,9 +167,11 @@ function userPitch(n){const m=pitchOf(n.id,n.band);return strong(n.slot)?snap(m,
 function bandFor(id,m){let b=0,bd=99;for(let k=0;k<NB;k++){const d=Math.abs(pitchOf(id,k)-m);if(d<bd){bd=d;b=k}}return b}
 const dispBand=n=>n.m!==undefined?n.band:bandFor(n.id,userPitch(n));
 function voiceNote(id,m,t,{vel=1,dur=0,pan=0,bus=null}={}){
+  // your notes duck the band for a moment so they always come through the kick and bass
+  if(bus===youBus){const g=bandBus.gain;g.setTargetAtTime(.22,t,.008);g.setTargetAtTime(.55,t+.18,.12)}
   if(id==='keys'){const d=dur||1.1;tone({m,t,dur:d,vol:.13*vel,pan,bus});tone({type:'sine',m:m+12,t,dur:d*.6,vol:.04*vel,pan,bus})}
-  else if(id==='guitar')tone({type:'square',m,t,dur:.24,vol:.065*vel,cut:2600,cutTo:900,pan,bus});
-  else{const d=dur||.55;tone({type:'sawtooth',m,t,dur:d,vol:.1*vel,a:.05,cut:500,cutTo:2600,vib:d>.45?4:0,pan,bus})}
+  else if(id==='guitar')tone({type:'square',m,t,dur:.32,vol:.17*vel,cut:3400,cutTo:1400,pan,bus});
+  else{const d=dur||.55;tone({type:'sawtooth',m,t,dur:d,vol:.14*vel,a:.03,cut:900,cutTo:3000,vib:d>.45?4:0,pan,bus})}
 }
 function legato(list,n,sd,end){if(n.id==='guitar')return 0;let nx=end;list.forEach(o=>{if(o.id===n.id&&o.slot>n.slot&&o.slot<nx)nx=o.slot});return Math.min(1.6,Math.max(.22,(nx-n.slot)*sd*.95))}
 
@@ -225,7 +227,7 @@ function backing(sl,t){
   const bm=turn?[nx-5,nx-3,nx-2,nx-1][e-4]-root:(BASS[bb].find(([q])=>q===e)||[])[1];
   if(bm!==undefined){tone({type:'sawtooth',m:root+bm,t,dur:e%2?.16:.28,vol:e%2?.16:.22,cut:700,cutTo:340});hit(sl,'bass',t)}
   if(e===0)PROG[bb].forEach(m=>tone({type:'sine',m:m-12,t,dur:60/bpm*4,vol:.018,a:.4}));
-  if(COMP[bb].includes(e)){const acc=e===0||e===3;PROG[bb].forEach((m,i)=>tone({type:'triangle',m,t:t+i*.008,dur:acc?.34:.16,vol:acc?.045:.032,a:.004,cut:2200,cutTo:700,pan:i%2?.15:-.15}))}
+  if(COMP[bb].includes(e)){const acc=e===0||e===3;PROG[bb].forEach((m,i)=>tone({type:'triangle',m,t:t+i*.008,dur:acc?.34:.16,vol:acc?.03:.022,a:.004,cut:2200,cutTo:700,pan:i%2?.15:-.15}))}
 }
 function sched(){
   const sd=60/bpm/2;
