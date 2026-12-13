@@ -320,7 +320,7 @@ const PEN_UPM=1000,PEN={"LISTEN":["M40 0H334V-80H180C141 -80 120 -101 120 -140V-
 const PENP={},MX=911,MY=510,MR=382;const penPath=w=>PENP[w]||(PENP[w]=new Path2D(PEN[w][0]));
 const DISCS=[[166,117,40],[364,239,40],[1650,65,152],[18,990,97],[1607,865,91]];
 const BIG=[['LISTEN',127,127,26,-4],['RESPOND',402,252,26,8],['AND',467,320,24,0],['PLAY!',1607,887,26,-4]];
-const RING=[['MAKE',169,440],['IT',158,464],['UP',144,454],['AS',125,424],['YOU',104,424],['GO',74,411]];
+const RING=['MAKE','IT','UP','AS','YOU','GO'],RING_A0=169,RING_A1=74,RING_D=410,RING_SZ=17; // evenly spaced on one radius, MAKE at 169° to GO at 74°
 const LINES=[[[143,157],[150,262],[262,292],[352,266]]];
 function penWord(w,x,y,size,deg){const k=size/PEN_UPM;
   c.save();c.translate(x,y);c.rotate(deg*Math.PI/180);c.scale(k,k);c.translate(-PEN[w][1]/2,size*.36/k);c.fill(penPath(w));c.restore()}
@@ -336,7 +336,7 @@ function decor(){
   LINES.forEach(([a,b,d,e])=>{c.beginPath();c.moveTo(...P(...a));c.bezierCurveTo(...P(...b),...P(...d),...P(...e));c.stroke()});
   c.fillStyle='#f2f0ea';
   BIG.forEach(([w,x,y,sz,deg])=>penWord(w,...P(x,y),sz*u*1.06,deg));
-  c.globalAlpha=.5;RING.forEach(([w,deg,d])=>{const a=deg*Math.PI/180;penWord(w,cX+Math.cos(a)*d*u,cY+Math.sin(a)*d*u,24*u*1.06,0)});c.globalAlpha=1;
+  c.globalAlpha=.5;RING.forEach((w,i)=>{const a=(RING_A0+(RING_A1-RING_A0)*i/(RING.length-1))*Math.PI/180;penWord(w,cX+Math.cos(a)*RING_D*u,cY+Math.sin(a)*RING_D*u,RING_SZ*u*1.06,0)});c.globalAlpha=1;
 }
 function frame(){
   const now=ac?ac.currentTime:0;
